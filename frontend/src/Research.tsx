@@ -135,7 +135,7 @@ export function Charts({ s }: { s: State }) {
       </article>
       <div className="plots">
         <Plot
-          title="Fleet time vs makespan · s"
+          title="Vehicle work vs fleet finish · s"
           keys={["total", "finish"]}
           data={a}
         />
@@ -318,8 +318,8 @@ export function Lab({ s }: { s: State }) {
           <p>
             Use 3 repetitions for a quick check or 30 for a longer run. Duration
             statistics use feasible runs in seconds. P90 is averaged across
-            runs. Improvement is a percentage against M1. Synthetic results
-            only.
+            runs. Improvement compares total vehicle work against M1 only on
+            paired, fully served seeds (%). Synthetic results only.
           </p>
         </article>
         {isError && "Job unavailable"}

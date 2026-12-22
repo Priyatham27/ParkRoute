@@ -38,6 +38,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@types/google.maps": "^3.67.1",
     "jsqr": "^1.4.0"
   }
 }

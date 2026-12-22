@@ -2,10 +2,10 @@
 import { useState, useEffect, ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Smartphone, Copy, ExternalLink } from "lucide-react";
-import { State, call } from "./types";
+import { State, call, isFieldPreview } from "./types";
 
 export function AdminGate({ children }: { children: ReactNode }) {
-  const [ready, set] = useState(false),
+  const [ready, set] = useState<boolean | null>(null),
     [error, warn] = useState("");
   async function enter(k: string) {
     sessionStorage.setItem("dispatcher", k);
@@ -13,13 +13,18 @@ export function AdminGate({ children }: { children: ReactNode }) {
       await call("admin/version");
       set(true);
     } catch {
+      set(false);
       warn("Check dispatcher key and backend connection.");
     }
   }
   useEffect(() => {
     const k = sessionStorage.getItem("dispatcher");
-    if (k) queueMicrotask(() => void enter(k));
+    if (isFieldPreview()) {
+      void call("admin/version").then(() => set(true), () => set(false));
+    } else if (k) queueMicrotask(() => void enter(k));
+    else queueMicrotask(() => set(false));
   }, []);
+  if (ready === null) return null;
   if (ready) return children;
   return (
     <main style={{ maxWidth: 460, margin: "12vh auto", padding: 20 }}>

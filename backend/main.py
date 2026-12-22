@@ -1,3 +1,5 @@
+from .research import install_research
+from .live_dispatch import install_live
 from .engine import *
 from fastapi import FastAPI, HTTPException, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -413,10 +415,22 @@ def benchmark(id, c, n):
                         p90=mean(x["p90"] for x in group),
                     )
                 )
+            complete = {
+                (r["method"], r["seed"]): r["total"]
+                for r in j["rows"]
+                if not r["unserved"]
+            }
             for a in summary:
+                pairs = [
+                    (complete[m, seed], complete[methods[0], seed])
+                    for m, seed in complete
+                    if m == a["method"] and (methods[0], seed) in complete
+                ]
+                baseline = sum(b for _, b in pairs)
+                a["paired"] = len(pairs)
                 a["improvement"] = (
-                    100 * (1 - a["mean"] / summary[0]["mean"])
-                    if summary[0]["mean"] and a["mean"] != None
+                    100 * (1 - sum(x for x, _ in pairs) / baseline)
+                    if baseline
                     else None
                 )
             j["summary"] = summary
@@ -631,3 +645,7 @@ def inject(request: Request, body: Event):
 
 
 install(app, lock, lambda: state, publish)
+
+install_live(app)
+
+install_research(app)

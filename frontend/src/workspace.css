@@ -1,0 +1,316 @@
+﻿.modes,
+.opRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.modes {
+  padding: 6px 16px;
+  background: #102039;
+  color: white;
+  font-size: 14px;
+}
+.modes select {
+  background: #172f50;
+  color: white;
+  padding: 8px 12px;
+}
+.modes span {
+  color: #bdcfe7;
+}
+#ops {
+  background: #f6f8fb;
+  color: #122235;
+  color-scheme: light;
+  min-height: 100dvh;
+  padding: 20px max(14px, calc((100vw - 1580px) / 2));
+  font:
+    15px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+#ops h1 {
+  font-size: 26px;
+  font-weight: 750;
+  margin-right: auto;
+}
+#ops h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 12px 0;
+}
+#ops p {
+  font-size: 14px;
+  color: #42556e;
+  margin: 8px 0;
+}
+#ops p[role] {
+  color: #9d3f0a;
+  font-weight: 600;
+}
+#ops a,
+#driver.field a {
+  color: #1264d8;
+  text-decoration: underline;
+  display: inline-block;
+  padding: 10px 0;
+}
+#ops :is(button, input, select):not(.geoMap *) {
+  color: #122235;
+  background: white;
+  border: 1px solid #ccd7e4;
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 7px 10px;
+  max-width: 100%;
+  margin: 3px 0;
+}
+#ops button.strong,
+#ops button:hover {
+  background: #1264d8 !important;
+  color: white !important;
+}
+#ops #editor-error {
+  color: #a32a13;
+  font-weight: 600;
+  margin: 6px 0;
+}
+#ops input[aria-invalid="true"] {
+  border: 2px solid #a32a13;
+}
+#ops form small {
+  display: block;
+  margin-bottom: 12px;
+}
+#ops label {
+  color: #243b53;
+  text-transform: none;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#ops label input:not([type="checkbox"]),
+#ops label select {
+  width: 50%;
+  min-width: 0;
+}
+.opGrid,
+.opStats {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0;
+  grid-template-columns: minmax(0, 2fr) minmax(350px, 1fr);
+}
+.opStats {
+  grid-template-columns: repeat(4, 1fr);
+}
+.opStats strong {
+  display: block;
+  font-size: 26px;
+}
+.opPanel {
+  background: white;
+  padding: 16px;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #1222350b;
+  border: 1px solid #e3eaf3;
+  overflow: auto;
+  min-width: 0;
+}
+.opRow p {
+  flex: 1;
+}
+.opDetail {
+  max-height: 62vh;
+}
+.geoMap {
+  position: relative;
+  isolation: isolate;
+  background: #deebf5;
+  min-height: 420px;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #122235;
+}
+.geoMessage {
+  position: absolute;
+  inset: 15%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-weight: 600;
+}
+.geoTools,
+.geoKey {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  gap: 6px;
+}
+.geoTools button,
+.geoKey {
+  background: white;
+  border: 0;
+  color: #122235;
+  border-radius: 8px;
+  padding: 6px;
+}
+.geoKey {
+  top: auto;
+  bottom: 30px;
+  max-width: 80%;
+  font-size: 11px;
+  pointer-events: none;
+}
+#driver.field {
+  --brand: #1264d8;
+  color: #122235;
+  background: #f6f8fb;
+}
+#driver.field .geoMap {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+}
+#driver.field .dr-nav button {
+  flex: 1;
+  flex-direction: column;
+  border: 0;
+  font-size: 13px;
+  padding: 5px;
+  gap: 4px;
+}
+#driver.field button[aria-current] {
+  color: #1264d8;
+  background: #eaf3ff;
+}
+#driver.field :is(button:hover, button:active) {
+  background: #eaf3ff !important;
+  color: #122235;
+}
+#driver.field .fieldSheet {
+  padding: 16px;
+  max-height: 47dvh;
+  overflow: auto;
+  background: white;
+  box-shadow: 0 -4px 18px #1222350d;
+  border-radius: 18px 18px 0 0;
+}
+#driver.field :is(.fieldSheet, .dr-page) :is(button, input, select, textarea) {
+  width: 100%;
+  margin: 4px 0;
+}
+.fieldAlert {
+  padding: 8px 16px;
+  background: #fff2dd;
+  color: #904201;
+}
+#driver.field p[role] {
+  color: #b45309;
+}
+@media (max-width: 780px) {
+  .opGrid {
+    grid-template-columns: 100%;
+  }
+  .opStats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .opDetail {
+    max-height: none;
+  }
+  .modes span {
+    display: none;
+  }
+  .geoMap {
+    min-height: 310px;
+  }
+  .modes {
+    justify-content: space-between;
+  }
+}
+#ops :is(td, th, summary) {
+  color: #122235;
+  background: #f6f8fb;
+  border-color: #d6e1eb;
+  padding: 10px;
+}
+#ops td {
+  background: white;
+}
+
+#driver.field .fieldMap {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+#driver.field .fieldMap[hidden] {
+  display: none;
+}
+#driver.field .dr-head button {
+  min-width: 44px;
+}
+#driver.field .fieldSheet p {
+  margin: 4px 0;
+  line-height: 1.36;
+}
+#driver.field .fieldSheet .dr-primary {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+#driver.field .geoMap .gm-style button,
+#ops .geoMap .gm-style button {
+  min-height: unset;
+  padding: 0;
+  box-shadow: none;
+}
+#driver.field .geoKey {
+  bottom: 24px;
+  max-width: 70%;
+}
+
+.connectBox {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.connectBox > div {
+  min-width: 0;
+}
+.pairDigits {
+  font-size: 30px;
+  letter-spacing: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#driver.field .phoneConnect {
+  max-width: 440px;
+  padding: clamp(24px, 9vh, 88px) 24px 24px;
+}
+.phoneConnect form {
+  margin: 32px 0 0;
+  padding: 24px 20px;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 8px 32px #162c4b0c;
+}
+#driver.field .phoneConnect label {
+  display: block;
+  font-weight: 650;
+  margin-top: 24px;
+}
+#driver.field .phoneConnect input {
+  letter-spacing: 6px;
+  font: 700 28px/1.4 system-ui;
+  text-align: center;
+  margin: 8px 0 16px;
+}
+#driver.field .phoneConnect button {
+  margin-bottom: 16px;
+}

@@ -283,3 +283,27 @@ def test_scoped_report_preserves_hold():
     assert p.s["rows"][0]["arrival"] >= 720
     assert set(m.state["runs"][3]["manifests"]["V01"]) == {"D01"}
     assert m.state["runs"][3]["available"]["V01"] == 720
+
+
+def test_field_preview_is_scoped(monkeypatch):
+    headers = {
+        "x-forwarded-host": "127.0.0.1:3378",
+        "sec-fetch-site": "same-origin",
+        "x-parkroute-preview": "dispatch",
+    }
+    client = TestClient(m.app, base_url="http://127.0.0.1:8378", client=("127.0.0.1", 51000))
+    path = "/api/admin/version"
+    monkeypatch.delenv("PARKROUTE_FIELD_PREVIEW", raising=False)
+    assert client.get(path, headers=headers).status_code == 401
+    monkeypatch.setenv("PARKROUTE_FIELD_PREVIEW", "1")
+    assert client.get(path, headers=headers).status_code == 200
+    assert client.get("/api/driver/live/me", headers=headers).status_code == 401
+    assert client.get(path).status_code == 401
+    for key, value in [
+        ("host", "example.org"),
+        ("sec-fetch-site", "cross-site"),
+        ("origin", "https://example.org"),
+        ("x-forwarded-host", "127.0.0.1:3277"),
+        ("x-parkroute-preview", ""),
+    ]:
+        assert client.get(path, headers={**headers, key: value}).status_code == 401

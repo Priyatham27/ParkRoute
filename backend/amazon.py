@@ -13,6 +13,9 @@ def records(folder, stem):
         file = folder / ("new_" + stem + ".json")
     if file.exists():
         with file.open("rb") as f:
+            if file.name.startswith("new_"):
+                yield from json.load(f, parse_constant=lambda _: None).items()
+                return
             yield from ijson.kvitems(f, "", use_float=True)
 
 
@@ -45,6 +48,8 @@ def extract(folder, limit=1):
                 longitude=point.get("lng", point.get("lon")),
                 type=point.get("type"),
                 package_count=len(parcels) or None,
+                dimensions=[p.get("dimensions") or {} for p in parcels.values()],
+                windows=[p.get("time_window") or {} for p in parcels.values()],
                 weight_kg=None,
                 planned_service_seconds=sum(durations)
                 if durations and all(isinstance(t, (int, float)) for t in durations)

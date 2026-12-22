@@ -48,12 +48,28 @@ def bearer(request):
     return auth[7:] if auth.startswith("Bearer ") else ""
 
 
+def field_preview(request: Request) -> bool:
+    """Allow only the local field launcher's same-origin browser requests."""
+    headers = request.headers
+    return (
+        os.getenv("PARKROUTE_FIELD_PREVIEW") == "1"
+        and request.client is not None
+        and request.client.host == "127.0.0.1"
+        and headers.get("host") == "127.0.0.1:8378"
+        and headers.get("x-forwarded-host") == "127.0.0.1:3378"
+        and headers.get("sec-fetch-site") == "same-origin"
+        and headers.get("origin", "http://127.0.0.1:3378") == "http://127.0.0.1:3378"
+        and headers.get("x-parkroute-preview") == "dispatch"
+    )
+
+
 async def authorize(request: Request, call_next):
     path = request.url.path
     if (
         request.method != "OPTIONS"
         and path.startswith("/api/")
         and not path.startswith("/api/driver/")
+        and not field_preview(request)
     ):
         if not secrets.compare_digest(bearer(request).encode(), ADMIN.encode()):
             return JSONResponse(

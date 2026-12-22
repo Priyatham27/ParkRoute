@@ -12,3 +12,4 @@ __pycache__/
 .ruff_cache/
 frontend/next-env.d.ts
 /audit/
+/backend/sample_data/

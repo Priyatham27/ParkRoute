@@ -1,4 +1,7 @@
 from .domain import *
+from .routing_provider import SyntheticRoutingProvider
+path = SyntheticRoutingProvider.path
+dist = SyntheticRoutingProvider.distance
 from itertools import combinations, permutations
 from time import perf_counter
 from statistics import mean

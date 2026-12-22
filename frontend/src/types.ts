@@ -111,17 +111,54 @@ export const methods = [
 ];
 export const minutes = (s: number) => +(s / 60).toFixed(1) + " min";
 export const api = process.env.NEXT_PUBLIC_API_URL || "/api/";
+export const isFieldPreview = () =>
+  typeof window !== "undefined" &&
+  window.location.origin === "http://127.0.0.1:3378" &&
+  api === "/api/";
 export async function call(path: string, body?: unknown, method = "POST") {
   const res = await fetch(api + path, {
     method: body === undefined ? "GET" : method,
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
+      ...(isFieldPreview() ? { "X-ParkRoute-Preview": "dispatch" } : {}),
       Authorization: "Bearer " + (sessionStorage.getItem("dispatcher") || ""),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw Error(String(data.detail));
+  if (!res.ok) {
+    if (Array.isArray(data.detail)) {
+      const issue = data.detail[0];
+      if (typeof issue?.msg === "string") {
+        const path = Array.isArray(issue.loc)
+          ? issue.loc.filter((part: unknown) => part !== "body")
+          : [];
+        const label =
+          path[0] === "stops" && typeof path[1] === "number"
+            ? "Stop " + (path[1] + 1) + " " + path.slice(2).join(" ")
+            : path.join(" ");
+        throw new ValidationError(
+          path,
+          (label ? label + " - " : "") +
+            issue.msg.replace(/^Value error, /, ""),
+        );
+      }
+    }
+    throw Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Request failed (" + res.status + ")",
+    );
+  }
   return data;
+}
+
+export class ValidationError extends Error {
+  constructor(
+    public path: (string | number)[],
+    message: string,
+  ) {
+    super(message);
+  }
 }

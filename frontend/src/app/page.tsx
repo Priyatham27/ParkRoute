@@ -1,4 +1,5 @@
 ﻿"use client";
+import Workspace from "../Workspace";
 import { DriverPanel, AdminGate } from "../DriverPanel";
 import { DisplayTools, useAppearance } from "../DisplayTools";
 import dynamic from "next/dynamic";
@@ -67,7 +68,9 @@ export default function Page() {
   return (
     <QueryClientProvider client={query}>
       <AdminGate>
-        <Console />
+        <Workspace>
+          <Console />
+        </Workspace>
       </AdminGate>
     </QueryClientProvider>
   );
@@ -256,11 +259,7 @@ function Console() {
           ).length,
       Truck,
     ],
-    [
-      s.manual ? "Planned utilization" : "Bay utilization",
-      m.utilization + "%",
-      CircleParking,
-    ],
+    ["Planned bay utilization", m.utilization + "%", CircleParking],
     [s.manual ? "Planned finish" : "Fleet finish", minutes(m.finish), Clock3],
     s.manual
       ? [
@@ -271,7 +270,7 @@ function Console() {
           TriangleAlert,
         ]
       : [
-          "Saved vs M1",
+          "Vehicle work saved vs M1",
           !m.unserved && !base.unserved ? minutes(base.total - m.total) : "—",
           Timer,
         ],
@@ -438,7 +437,7 @@ function Console() {
   const compare = (
     <article>
       <h2>
-        Fleet duration <small>minutes</small>
+        Total vehicle work <small>minutes</small>
       </h2>
       {s.runs.map((a, i) => (
         <button key={i} className="row" onClick={() => choose(i)}>
@@ -446,13 +445,15 @@ function Console() {
           <i
             style={{
               width:
-                (45 * a.metrics.total) /
+                (a.metrics.unserved ? 0 : 45 * a.metrics.total) /
                   Math.max(1, ...s.runs.map((x) => x.metrics.total)) +
                 "%",
               background: i === method ? "#14b8a6" : "#47628a",
             }}
           />
-          {minutes(a.metrics.total)}
+          {a.metrics.unserved
+            ? a.metrics.unserved + " unserved"
+            : minutes(a.metrics.total)}
         </button>
       ))}
     </article>

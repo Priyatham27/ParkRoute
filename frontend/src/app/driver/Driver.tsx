@@ -1,6 +1,7 @@
 ﻿"use client";
 import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
+import LiveDriver from "./LiveDriver";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -180,6 +181,13 @@ function useDispatch() {
   return { s, busy, offline, error, access, send, warn };
 }
 export default function Driver() {
+  return usePathname() === "/driver/live" ? (
+    <LiveDriver />
+  ) : (
+    <SimulationDriver />
+  );
+}
+function SimulationDriver() {
   const { s, busy, offline, error, access, send, warn } = useDispatch();
   const tab = usePathname().split("/")[2] || "";
   const router = useRouter();
