@@ -27,7 +27,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 DEFAULT_DEPOT_NAME = "Rushikonda Central Depot"
 DEFAULT_DEPOT_LAT = 17.7812
-DEFAULT_DEPOT_LNG = 83.3854
+DEFAULT_DEPOT_LNG = 83.3759
 DEFAULT_EARNING_RATE_PAISE = 4000  # ₹40.00 per completed delivery stop
 
 DRIVER_COLORS = [

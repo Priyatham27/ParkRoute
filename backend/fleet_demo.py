@@ -7,7 +7,7 @@ from .fleet_db import DEFAULT_EARNING_RATE_PAISE, DRIVER_COLORS
 DEMO_DEPOT = {
     "name": "Rushikonda Central Depot (Illustrative)",
     "latitude": 17.7812,
-    "longitude": 83.3854,
+    "longitude": 83.3759,
 }
 
 DEMO_DRIVERS = [
@@ -54,7 +54,7 @@ DEMO_BAYS = [
         "id": "P01",
         "name": "Beach Road Bay North (Demo)",
         "latitude": 17.7834,
-        "longitude": 83.3881,
+        "longitude": 83.3786,
         "capacity": 2,
         "access": "Fictional demo bay — verify local unloading signage",
         "permitted": True,
@@ -74,7 +74,7 @@ DEMO_BAYS = [
         "id": "P02",
         "name": "IT Hill Park Curb (Demo)",
         "latitude": 17.7862,
-        "longitude": 83.3837,
+        "longitude": 83.3742,
         "capacity": 1,
         "access": "Fictional demo bay — verify local unloading signage",
         "permitted": True,
@@ -94,7 +94,7 @@ DEMO_BAYS = [
         "id": "P03",
         "name": "Sagar Nagar Junction Bay (Demo)",
         "latitude": 17.7776,
-        "longitude": 83.3818,
+        "longitude": 83.3723,
         "capacity": 2,
         "access": "Fictional demo bay — verify local unloading signage",
         "permitted": True,
@@ -114,7 +114,7 @@ DEMO_BAYS = [
         "id": "P04",
         "name": "Rushikonda Market Layby (Demo)",
         "latitude": 17.7798,
-        "longitude": 83.3895,
+        "longitude": 83.3800,
         "capacity": 1,
         "access": "Fictional demo bay — verify local unloading signage",
         "permitted": True,
@@ -134,7 +134,7 @@ DEMO_BAYS = [
         "id": "P05",
         "name": "Campus Avenue Pocket (Demo)",
         "latitude": 17.7849,
-        "longitude": 83.3908,
+        "longitude": 83.3813,
         "capacity": 1,
         "access": "Fictional demo bay — verify local unloading signage",
         "permitted": True,
@@ -153,29 +153,29 @@ DEMO_BAYS = [
 ]
 
 DEMO_DELIVERIES = [
-    {"delivery_id": "D01", "label": "Wave Crest Apt 101", "latitude": 17.7839, "longitude": 83.3886, "package_count": 2, "weight_kg": 3.5, "service_seconds": 75, "instructions": "Lobby reception desk", "priority": 3},
-    {"delivery_id": "D02", "label": "Bayview Suites", "latitude": 17.7831, "longitude": 83.3876, "package_count": 1, "weight_kg": 2.0, "service_seconds": 60, "instructions": "Gate security pass", "priority": 2},
-    {"delivery_id": "D03", "label": "Sea Breeze Villa", "latitude": 17.7842, "longitude": 83.3874, "package_count": 2, "weight_kg": 4.2, "service_seconds": 90, "instructions": "Call on arrival", "priority": 1},
-    {"delivery_id": "D04", "label": "Tech Park Block A", "latitude": 17.7866, "longitude": 83.3842, "package_count": 3, "weight_kg": 6.0, "service_seconds": 110, "instructions": "Loading dock B", "priority": 4},
-    {"delivery_id": "D05", "label": "Tech Park Block C", "latitude": 17.7859, "longitude": 83.3831, "package_count": 1, "weight_kg": 1.8, "service_seconds": 65, "instructions": "Ground floor mailroom", "priority": 2},
-    {"delivery_id": "D06", "label": "Hilltop Residency", "latitude": 17.7870, "longitude": 83.3835, "package_count": 2, "weight_kg": 3.4, "service_seconds": 80, "instructions": "Lift tower 2", "priority": 1},
-    {"delivery_id": "D07", "label": "Sagar Arcade", "latitude": 17.7780, "longitude": 83.3822, "package_count": 2, "weight_kg": 4.0, "service_seconds": 85, "instructions": "Shop 14 ground floor", "priority": 3},
-    {"delivery_id": "D08", "label": "Coastal Pharmacy", "latitude": 17.7772, "longitude": 83.3814, "package_count": 1, "weight_kg": 1.5, "service_seconds": 55, "instructions": "Medical parcel priority", "priority": 5},
-    {"delivery_id": "D09", "label": "Palm Grove Homes", "latitude": 17.7779, "longitude": 83.3809, "package_count": 2, "weight_kg": 3.8, "service_seconds": 95, "instructions": "North gate", "priority": 2},
-    {"delivery_id": "D10", "label": "Market Square 4", "latitude": 17.7802, "longitude": 83.3899, "package_count": 2, "weight_kg": 4.5, "service_seconds": 90, "instructions": "Rear entrance", "priority": 2},
-    {"delivery_id": "D11", "label": "Harbour Cafe Supply", "latitude": 17.7795, "longitude": 83.3890, "package_count": 1, "weight_kg": 2.4, "service_seconds": 70, "instructions": "Kitchen counter", "priority": 3},
-    {"delivery_id": "D12", "label": "East Coast Mart", "latitude": 17.7804, "longitude": 83.3888, "package_count": 2, "weight_kg": 3.1, "service_seconds": 80, "instructions": "Service counter", "priority": 1},
-    {"delivery_id": "D13", "label": "Campus Hostel East", "latitude": 17.7852, "longitude": 83.3912, "package_count": 2, "weight_kg": 3.0, "service_seconds": 75, "instructions": "Warden office", "priority": 2},
-    {"delivery_id": "D14", "label": "Faculty Quarters 7", "latitude": 17.7845, "longitude": 83.3902, "package_count": 1, "weight_kg": 2.2, "service_seconds": 60, "instructions": "Porch dropoff", "priority": 1},
-    {"delivery_id": "D15", "label": "Library Annex", "latitude": 17.7854, "longitude": 83.3904, "package_count": 2, "weight_kg": 4.1, "service_seconds": 85, "instructions": "Parcel room", "priority": 3},
+    {"delivery_id": "D01", "label": "Wave Crest Apt 101", "latitude": 17.7839, "longitude": 83.3791, "package_count": 2, "weight_kg": 3.5, "service_seconds": 75, "instructions": "Lobby reception desk", "priority": 3},
+    {"delivery_id": "D02", "label": "Bayview Suites", "latitude": 17.7831, "longitude": 83.3781, "package_count": 1, "weight_kg": 2.0, "service_seconds": 60, "instructions": "Gate security pass", "priority": 2},
+    {"delivery_id": "D03", "label": "Sea Breeze Villa", "latitude": 17.7842, "longitude": 83.3779, "package_count": 2, "weight_kg": 4.2, "service_seconds": 90, "instructions": "Call on arrival", "priority": 1},
+    {"delivery_id": "D04", "label": "Tech Park Block A", "latitude": 17.7866, "longitude": 83.3747, "package_count": 3, "weight_kg": 6.0, "service_seconds": 110, "instructions": "Loading dock B", "priority": 4},
+    {"delivery_id": "D05", "label": "Tech Park Block C", "latitude": 17.7859, "longitude": 83.3736, "package_count": 1, "weight_kg": 1.8, "service_seconds": 65, "instructions": "Ground floor mailroom", "priority": 2},
+    {"delivery_id": "D06", "label": "Hilltop Residency", "latitude": 17.7870, "longitude": 83.3740, "package_count": 2, "weight_kg": 3.4, "service_seconds": 80, "instructions": "Lift tower 2", "priority": 1},
+    {"delivery_id": "D07", "label": "Sagar Arcade", "latitude": 17.7780, "longitude": 83.3727, "package_count": 2, "weight_kg": 4.0, "service_seconds": 85, "instructions": "Shop 14 ground floor", "priority": 3},
+    {"delivery_id": "D08", "label": "Coastal Pharmacy", "latitude": 17.7772, "longitude": 83.3719, "package_count": 1, "weight_kg": 1.5, "service_seconds": 55, "instructions": "Medical parcel priority", "priority": 5},
+    {"delivery_id": "D09", "label": "Palm Grove Homes", "latitude": 17.7779, "longitude": 83.3714, "package_count": 2, "weight_kg": 3.8, "service_seconds": 95, "instructions": "North gate", "priority": 2},
+    {"delivery_id": "D10", "label": "Market Square 4", "latitude": 17.7802, "longitude": 83.3804, "package_count": 2, "weight_kg": 4.5, "service_seconds": 90, "instructions": "Rear entrance", "priority": 2},
+    {"delivery_id": "D11", "label": "Harbour Cafe Supply", "latitude": 17.7795, "longitude": 83.3795, "package_count": 1, "weight_kg": 2.4, "service_seconds": 70, "instructions": "Kitchen counter", "priority": 3},
+    {"delivery_id": "D12", "label": "East Coast Mart", "latitude": 17.7804, "longitude": 83.3793, "package_count": 2, "weight_kg": 3.1, "service_seconds": 80, "instructions": "Service counter", "priority": 1},
+    {"delivery_id": "D13", "label": "Campus Hostel East", "latitude": 17.7852, "longitude": 83.3817, "package_count": 2, "weight_kg": 3.0, "service_seconds": 75, "instructions": "Warden office", "priority": 2},
+    {"delivery_id": "D14", "label": "Faculty Quarters 7", "latitude": 17.7845, "longitude": 83.3807, "package_count": 1, "weight_kg": 2.2, "service_seconds": 60, "instructions": "Porch dropoff", "priority": 1},
+    {"delivery_id": "D15", "label": "Library Annex", "latitude": 17.7854, "longitude": 83.3809, "package_count": 2, "weight_kg": 4.1, "service_seconds": 85, "instructions": "Parcel room", "priority": 3},
 ]
 
 DEMO_EARNING_RATE_PAISE = DEFAULT_EARNING_RATE_PAISE
 
 DEMO_CSV_TEMPLATE = """delivery_id,label,latitude,longitude,package_count,weight_kg,service_time_seconds,instructions,priority,deadline_minutes_from_now
-D01,Wave Crest Apt 101,17.7839,83.3886,2,3.5,75,Lobby reception desk,3,90
-D02,Bayview Suites,17.7831,83.3876,1,2.0,60,Gate security pass,2,120
-D03,Tech Park Block A,17.7866,83.3842,3,6.0,110,Loading dock B,4,75
-D04,Sagar Arcade,17.7780,83.3822,2,4.0,85,Shop 14 ground floor,3,110
-D05,Coastal Pharmacy,17.7772,83.3814,1,1.5,55,Medical parcel priority,5,60
+D01,Wave Crest Apt 101,17.7839,83.3791,2,3.5,75,Lobby reception desk,3,90
+D02,Bayview Suites,17.7831,83.3781,1,2.0,60,Gate security pass,2,120
+D03,Tech Park Block A,17.7866,83.3747,3,6.0,110,Loading dock B,4,75
+D04,Sagar Arcade,17.7780,83.3727,2,4.0,85,Shop 14 ground floor,3,110
+D05,Coastal Pharmacy,17.7772,83.3719,1,1.5,55,Medical parcel priority,5,60
 """

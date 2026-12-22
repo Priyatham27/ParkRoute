@@ -98,7 +98,7 @@ export function FleetMap({
           mapId: process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID",
           center: {
             lat: snapshot.dispatch.depot_lat || 17.7812,
-            lng: snapshot.dispatch.depot_lng || 83.3854,
+            lng: snapshot.dispatch.depot_lng || 83.3759,
           },
           zoom: 15,
           fullscreenControl: false,
