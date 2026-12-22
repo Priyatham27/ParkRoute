@@ -4,17 +4,43 @@ from fastapi.middleware.cors import CORSMiddleware
 from threading import RLock, Thread
 from copy import deepcopy
 from uuid import uuid4
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 import csv, io, json
 
-app = FastAPI(title="ParkRoute")
+from contextlib import asynccontextmanager
+import asyncio
+from .operations import (
+    ADMIN,
+    db,
+    restore,
+    save,
+    initialize,
+    authorize,
+    install,
+    summary,
+    manual_change,
+    manual_positions,
+)
+
+
+@asynccontextmanager
+async def lifespan(application):
+    task = asyncio.create_task(clock())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+app = FastAPI(title="ParkRoute", lifespan=lifespan)
+app.middleware("http")(authorize)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-db = create_engine("sqlite:///parkroute.db")
+
 with db.begin() as con:
     con.execute(
         text("create table if not exists history(id text primary key, result text)")
@@ -39,6 +65,7 @@ def init(c, data=None):
         runs=runs,
         now=0,
         playing=False,
+        manifest_locked=False,
         speed=30,
         log=[],
         before=[],
@@ -56,6 +83,7 @@ def init(c, data=None):
                 7200,
                 max(1, round(d.service * r.uniform(1 - c.variation, 1 + c.variation))),
             )
+    s["manifest_locked"] = any(delays.values())
     if c.variation or any(delays.values()) or any(b.closed for b in data[1]):
         update(s, "Dispatch update • " + str(delays), delays)
     return s
@@ -99,7 +127,33 @@ def update(s, msg, delays=None, extend=None):
     s["id"] = uuid4().hex
 
 
-state = init(Config())
+state = restore() or initialize(init(Config()))
+
+
+def publish(s):
+    global state
+    if "dispatch" not in s:
+        initialize(s)
+        s["history"] = state["history"]
+    s["state_version"] = state["state_version"] + 1
+    save(s)
+    state = s
+
+
+async def clock():
+    while True:
+        await asyncio.sleep(1)
+        with lock:
+            if state["playing"] and not state["manual"]:
+                s = deepcopy(state)
+                step(s)
+                publish(s)
+
+
+def step(s):
+    s["now"] += s["speed"]
+    if s["now"] >= max(x["metrics"]["finish"] for x in s["runs"]):
+        s["playing"] = False
 
 
 def track(v, rows, t):
@@ -140,6 +194,7 @@ def track(v, rows, t):
 
 
 def view(s):
+    s = deepcopy(s)
     vs, bs, ds = s["data"]
     for run in s["runs"]:
         run["positions"] = {v.id: track(v, run["rows"], s["now"]) for v in vs}
@@ -148,8 +203,28 @@ def view(s):
                 node=info["route"][-1],
                 status="Unavailable" if find(vs, vid).disabled else "No feasible route",
             )
+    ops = summary(s) if "dispatch" in s else {}
+    if s.get("manual"):
+        manual_positions(s)
     return dict(
-        **{k: v for k, v in s.items() if k != "data"},
+        **{
+            k: s[k]
+            for k in (
+                "id",
+                "config",
+                "runs",
+                "now",
+                "playing",
+                "speed",
+                "log",
+                "before",
+                "manual",
+                "state_version",
+                "dispatch",
+            )
+            if k in s
+        },
+        operations=ops,
         vehicles=vs,
         bays=bs,
         deliveries=ds,
@@ -220,7 +295,14 @@ def event(s, e):
     t = s["now"]
     delays = {}
     k = e.kind
+    if k in ("delay", "breakdown", "urgent"):
+        s["manifest_locked"] = True
     if k == "delay":
+        if any(
+            x["vehicle"] == v.id and x["start"] < t < x["end"]
+            for x in s["runs"][3]["rows"]
+        ):
+            raise ValueError("Already parked. Extend service instead.")
         delays[v.id] = 60 * e.minutes
     if k == "block":
         b.closed = True
@@ -273,6 +355,8 @@ def imported(raw, vs):
     result = []
     for row in csv.DictReader(io.StringIO(raw.strip().lstrip("\ufeff"))):
         a, z = float(row["latitude"]), float(row["longitude"])
+        if not (-90 <= a <= 90 and -180 <= z <= 180):
+            raise ValueError("Invalid coordinates")
 
         def delta(i):
             return (a - coords[i][0]) ** 2 + (z - coords[i][1]) ** 2
@@ -390,11 +474,18 @@ def read(resource: str):
 
 
 def change(request: Request, action: str, p: dict = Body(default={})):
-    global state
     with lock:
         try:
             s = deepcopy(state)
             vs, bs, ds = s["data"]
+            if s["manual"] and action not in (
+                "scenarios/load",
+                "simulation/reset",
+                "scenarios/reset",
+            ):
+                manual_change(s, action, p)
+                publish(s)
+                return view(s)
             if action == "scenarios/load":
                 s = init(preset(Config(scenario=p["scenario"]).scenario))
             elif action in ["scenarios/reset", "simulation/reset"]:
@@ -405,7 +496,7 @@ def change(request: Request, action: str, p: dict = Body(default={})):
                         Config(**p["config"]), None if p.get("generate") else s["data"]
                     )
                 else:
-                    if not s["now"] and not s["log"]:
+                    if not s["now"] and not s["log"] and not s["playing"]:
                         s["runs"] = compare(s["config"], s["data"])
                         s["id"] = uuid4().hex
                     else:
@@ -431,20 +522,23 @@ def change(request: Request, action: str, p: dict = Body(default={})):
                 event(s, Event(**p))
             elif action in ["simulation/start", "simulation/pause"]:
                 s["playing"] = action.endswith("start")
+                if s["playing"]:
+                    s["manifest_locked"] = True
             elif action == "simulation/speed":
                 if p["speed"] not in [1, 5, 10, 30, 60]:
                     raise ValueError("Invalid speed")
                 s["speed"] = p["speed"]
             elif action == "simulation/step":
-                if not p.get("tick") or s["playing"]:
-                    s["now"] += s["speed"]
-                if s["now"] >= max(x["metrics"]["finish"] for x in s["runs"]):
-                    s["playing"] = False
+                if p.get("tick"):
+                    return view(s)
+                step(s)
             elif action.split("/")[0] in ["parking", "deliveries"]:
                 parking = action.startswith("parking")
                 items = bs if parking else ds
                 cls = Bay if parking else Delivery
-                if not parking and s["now"]:
+                if not parking and (
+                    s["now"] or s["playing"] or s.get("manifest_locked")
+                ):
                     raise ValueError("Reset before editing demand")
                 if action == "deliveries/import":
                     ds[:] = imported(p["csv"], vs)
@@ -477,10 +571,14 @@ def change(request: Request, action: str, p: dict = Body(default={})):
                     items.append(item)
                 for d in ds:
                     find(vs, d.vehicle)
-                update(s, action)
+                if not parking:
+                    s["runs"] = compare(s["config"], s["data"])
+                    s["id"] = uuid4().hex
+                else:
+                    update(s, action)
             else:
                 raise HTTPException(404)
-            state = s
+            publish(s)
             return view(s)
         except (ValueError, KeyError, IndexError, TypeError) as e:
             raise HTTPException(422, str(e))
@@ -530,3 +628,6 @@ register("deliveries", "DELETE")
 @app.post("/api/simulation/event")
 def inject(request: Request, body: Event):
     return change(request, "simulation/event", body.model_dump())
+
+
+install(app, lock, lambda: state, publish)

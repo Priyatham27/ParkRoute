@@ -1,29 +1,20 @@
-import json
+from pathlib import Path
 from fastapi.testclient import TestClient
 from .main import app, init, event, Event, view, Config
 from .amazon import extract
 
 
 def test_fixture():
-    from pathlib import Path
-
-    tmp_path = Path("backend/fixtures")
-    tmp_path.mkdir(exist_ok=True)
-    for k, v in {
-        "route_data": dict(stops={"X": dict(lat=1, lng=2), "Y": {}}),
-        "package_data": dict(Y={"p": dict(planned_service_time_seconds=46)}),
-        "travel_times": {"X": {"Y": 52}},
-        "actual_sequences": dict(actual={"X": 0, "Y": 1}),
-    }.items():
-        (tmp_path / (k + ".json")).write_text(json.dumps({"synthetic": v}))
-    r = next(extract(tmp_path))
+    r = next(extract(Path(__file__).with_name("fixtures")))
     assert r["sequence_drive_seconds"] == 52
     assert r["stops"]["Y"]["planned_service_seconds"] == 46
     assert r["stops"]["Y"]["weight_kg"] is None
 
 
 def test_api():
-    client = TestClient(app)
+    from .main import ADMIN
+
+    client = TestClient(app, headers={"Authorization": "Bearer " + ADMIN})
     assert client.get("/health").json()["ok"]
     assert client.post("/api/scenarios/load", json={"scenario": 7}).is_success
     assert client.post("/api/deliveries/import", json={"csv": "bad"}).status_code == 422

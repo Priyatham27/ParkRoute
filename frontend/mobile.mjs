@@ -16,7 +16,8 @@ try {
   });
   const tap = (name) =>
     page.getByRole("button", { name, exact: true }).first().tap();
-  await page.goto("http://127.0.0.1:3000");
+  await page.addInitScript(k=>sessionStorage.setItem("dispatcher",k),process.env.PARKROUTE_ADMIN_KEY)
+  await page.goto(process.env.DRIVER_TEST_URL||"http://127.0.0.1:3000");
   await page.locator(".leaflet-container canvas").first().waitFor();
   await page.waitForFunction(
     () =>

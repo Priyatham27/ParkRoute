@@ -34,7 +34,40 @@ export type Run = {
   ms: number;
 };
 export type Config = Record<string, number | boolean>;
+export type DriverEvent = {
+  id: string;
+  kind: string;
+  vehicle: string;
+  message: string;
+  delivery: string | null;
+  bay: string | null;
+  note: string;
+  time: number;
+  resolved: boolean;
+  read?: boolean;
+};
 export type State = {
+  manual: boolean;
+  state_version: number;
+  dispatch: string;
+  operations: {
+    events: DriverEvent[];
+    drivers: Record<
+      string,
+      {
+        vehicle: string;
+        phase: string;
+        current: string | null;
+        bay: string | null;
+        parked: string | null;
+        route_version: number;
+        connected: boolean;
+        last_contact: number;
+        updated: number;
+        results: Record<string, string>;
+      }
+    >;
+  };
   id: string;
   names: string[];
   config: Config;
@@ -79,16 +112,15 @@ export const methods = [
 export const minutes = (s: number) => +(s / 60).toFixed(1) + " min";
 export const api = process.env.NEXT_PUBLIC_API_URL || "/api/";
 export async function call(path: string, body?: unknown, method = "POST") {
-  const res = await fetch(
-    api + path,
-    body === undefined
-      ? {}
-      : {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        },
-  );
+  const res = await fetch(api + path, {
+    method: body === undefined ? "GET" : method,
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + (sessionStorage.getItem("dispatcher") || ""),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   const data = await res.json();
   if (!res.ok) throw Error(String(data.detail));
   return data;

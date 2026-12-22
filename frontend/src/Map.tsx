@@ -121,11 +121,17 @@ export default function MapView({
   const [bounds] = useState(() => points.map((i) => p[i]));
   const line = (a: number[]) => a.map((i) => p[i]);
   const rows = r.rows.filter((x) => !vehicle || x.vehicle === vehicle);
-  const done = new Set(
-    rows.flatMap((x) =>
-      Object.keys(x.done).filter((id) => x.done[id] <= s.now),
-    ),
-  );
+  const done = s.manual
+    ? new Set(
+        Object.values(s.operations.drivers).flatMap((d) =>
+          Object.keys(d.results).filter((id) => d.results[id] === "Completed"),
+        ),
+      )
+    : new Set(
+        rows.flatMap((x) =>
+          Object.keys(x.done).filter((id) => x.done[id] <= s.now),
+        ),
+      );
   const tiles = osm && !failed;
   return (
     <div className={"canvas" + (expanded ? " expanded" : "")}>
@@ -322,7 +328,15 @@ export default function MapView({
                   "P",
                   b.closed
                     ? "#ef4444"
-                    : group.some((x) => x.start <= s.now && s.now < x.end)
+                    : (
+                          s.manual
+                            ? Object.values(s.operations.drivers).some(
+                                (d) => d.parked === b.id,
+                              )
+                            : group.some(
+                                (x) => x.start <= s.now && s.now < x.end,
+                              )
+                        )
                       ? "#ed923c"
                       : group.length
                         ? "#0ba990"

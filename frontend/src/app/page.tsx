@@ -1,4 +1,5 @@
 ﻿"use client";
+import { DriverPanel, AdminGate } from "../DriverPanel";
 import { DisplayTools, useAppearance } from "../DisplayTools";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useRef } from "react";
@@ -18,6 +19,7 @@ import {
   FlaskConical,
   Settings,
   PanelLeft,
+  TriangleAlert,
   Ellipsis,
   RotateCcw,
   Zap,
@@ -64,7 +66,9 @@ const query = new QueryClient();
 export default function Page() {
   return (
     <QueryClientProvider client={query}>
-      <Console />
+      <AdminGate>
+        <Console />
+      </AdminGate>
     </QueryClientProvider>
   );
 }
@@ -107,7 +111,7 @@ function Console() {
     setBusy(true);
     try {
       const result = await call(action, p, verb);
-      query.setQueryData(["state"], result);
+      publish(result);
 
       if (action !== "simulation/step") {
         warn("");
@@ -126,34 +130,33 @@ function Console() {
       guard.current = false;
     }
   }
-  useEffect(() => {
-    if (!s?.playing) return;
-    const handle = setInterval(
-      () => send("simulation/step", { tick: true }),
-      1000,
+  function publish(next: State) {
+    query.setQueryData<State>(["state"], (prev) =>
+      prev && prev.state_version > next.state_version ? prev : next,
     );
-    return () => clearInterval(handle);
-  }, [s?.playing]);
+  }
   useEffect(() => {
-    const source = localStorage.getItem("parkroute.map");
-    const saved = localStorage.getItem("settings");
-    const enabled = source
-      ? source === "osm"
-      : saved
-        ? JSON.parse(saved).osm !== false
-        : true;
-    queueMicrotask(() => tiles(enabled));
-    if (saved) {
-      const a = JSON.parse(saved);
-      call("simulation/state")
-        .then((q) => {
-          if (!q.now && !q.log.length)
-            send("optimize", { config: a.config, generate: true }).then(() =>
-              send("simulation/speed", { speed: a.speed }),
-            );
-        })
-        .catch(() => {});
-    }
+    let polling = false;
+    const timer = setInterval(async () => {
+      if (polling || guard.current) return;
+      polling = true;
+      try {
+        const prev = query.getQueryData<State>(["state"]);
+        if (prev && (await call("admin/version")) > prev.state_version)
+          publish(await call("simulation/state"));
+        warn((prev) =>
+          prev.startsWith("Dispatch connection lost") ? "" : prev,
+        );
+      } catch {
+        warn("Dispatch connection lost. Reconnecting...");
+      } finally {
+        polling = false;
+      }
+    }, 1200);
+    queueMicrotask(() =>
+      tiles(localStorage.getItem("parkroute.map") !== "grid"),
+    );
+    return () => clearInterval(timer);
   }, []);
   if (!s)
     return (
@@ -238,27 +241,59 @@ function Console() {
       ))}
     </select>
   );
-  const metrics = [
+  const metrics: ReadonlyArray<
+    readonly [string, string | number, typeof Truck]
+  > = [
     ["Deliveries", s.deliveries.length, Package],
     [
       "Active vehicles",
-      Object.values(r.positions).filter(
-        (x) => !["Completed", "Unavailable"].includes(x.status),
-      ).length,
+      s.manual
+        ? Object.values(s.operations.drivers).filter(
+            (d) => !["OFF_SHIFT", "FINISHED"].includes(d.phase),
+          ).length
+        : Object.values(r.positions).filter(
+            (x) => !["Completed", "Unavailable"].includes(x.status),
+          ).length,
       Truck,
     ],
-    ["Bay utilization", m.utilization + "%", CircleParking],
-    ["Fleet finish", minutes(m.finish), Clock3],
     [
-      "Saved vs M1",
-      !m.unserved && !base.unserved ? minutes(base.total - m.total) : "—",
-      Timer,
+      s.manual ? "Planned utilization" : "Bay utilization",
+      m.utilization + "%",
+      CircleParking,
     ],
-    ["On time", m.served - m.late + " / " + s.deliveries.length, Target],
+    [s.manual ? "Planned finish" : "Fleet finish", minutes(m.finish), Clock3],
+    s.manual
+      ? [
+          "Failed",
+          Object.values(s.operations.drivers)
+            .flatMap((d) => Object.values(d.results))
+            .filter((x) => x === "Failed").length,
+          TriangleAlert,
+        ]
+      : [
+          "Saved vs M1",
+          !m.unserved && !base.unserved ? minutes(base.total - m.total) : "—",
+          Timer,
+        ],
+    s.manual
+      ? [
+          "Confirmed",
+          Object.values(s.operations.drivers)
+            .flatMap((d) => Object.values(d.results))
+            .filter((x) => x === "Completed").length,
+          Target,
+        ]
+      : ["On time", m.served - m.late + " / " + s.deliveries.length, Target],
   ] as const;
-  const occupied = s.bays.filter((b) =>
-    r.rows.some((x) => x.bay === b.id && x.start <= s.now && s.now < x.end),
-  ).length;
+  const occupied = s.manual
+    ? new Set(
+        Object.values(s.operations.drivers)
+          .map((d) => d.parked)
+          .filter(Boolean),
+      ).size
+    : s.bays.filter((b) =>
+        r.rows.some((x) => x.bay === b.id && x.start <= s.now && s.now < x.end),
+      ).length;
   const kpis = (
     <div className="kpis">
       {metrics.map(([label, val, Icon], i) => (
@@ -299,7 +334,13 @@ function Console() {
         <small>{s.vehicles.length} vehicles</small>
       </div>
       {s.vehicles.map((v) => {
-        const rows = r.rows.filter((x) => x.vehicle === v.id && x.end > s.now),
+        const live = s.manual ? s.operations.drivers[v.id] : undefined;
+        const rows = (s.manual ? s.runs[3] : r).rows.filter(
+            (x) =>
+              x.vehicle === v.id &&
+              x.end > s.now &&
+              (!live || x.ids.some((id) => !live.results[id])),
+          ),
           next = rows[0];
         return (
           <button
@@ -311,15 +352,23 @@ function Console() {
               <Truck style={{ color: colors[v.carrier] }} />
               <b>{v.id}</b>
               {s.carriers[v.carrier].split(" ")[0]}
-              <small>{r.positions[v.id].status}</small>
+              <small>
+                {live
+                  ? live.phase.replaceAll("_", " ")
+                  : r.positions[v.id].status}
+              </small>
             </span>
             <span>
               Next {next?.bay || "—"} ·{" "}
-              {rows.reduce(
-                (n, x) =>
-                  n + Object.values(x.done).filter((t) => t > s.now).length,
-                0,
-              )}{" "}
+              {live
+                ? s.deliveries.filter(
+                    (d) => d.vehicle === v.id && !live.results[d.id],
+                  ).length
+                : rows.reduce(
+                    (n, x) =>
+                      n + Object.values(x.done).filter((t) => t > s.now).length,
+                    0,
+                  )}{" "}
               left{" "}
               <small>
                 {next ? time(rows[rows.length - 1].end) : "—"} <ChevronRight />
@@ -778,13 +827,20 @@ function Console() {
           <div className="bar">
             <h2>
               <span className="accent">●</span>{" "}
-              {s.playing ? "Running" : "Paused"} {page !== 2 && time(s.now)}{" "}
+              {s.manual ? "Manual driver" : s.playing ? "Running" : "Paused"}{" "}
+              {page !== 2 && time(s.now)}{" "}
               <small>
                 {methods[method]} · {s.id.slice(0, 6)}
               </small>
             </h2>
             {page === 2 || page === 3 ? controls : strategies}
           </div>
+          <DriverPanel
+            key={s.dispatch}
+            state={s}
+            vehicle={van}
+            publish={publish}
+          />
           {!!r.missing.length && (
             <p className="warning">
               Unserved · Check access, capacity, walking limits and deadlines —{" "}
@@ -849,12 +905,16 @@ function Console() {
                       s.bays.filter(
                         (b) =>
                           !b.closed &&
-                          !r.rows.some(
-                            (x) =>
-                              x.bay === b.id &&
-                              x.start <= s.now &&
-                              s.now < x.end,
-                          ),
+                          !(s.manual
+                            ? Object.values(s.operations.drivers).some(
+                                (d) => d.parked === b.id,
+                              )
+                            : r.rows.some(
+                                (x) =>
+                                  x.bay === b.id &&
+                                  x.start <= s.now &&
+                                  s.now < x.end,
+                              )),
                       ).length
                     }{" "}
                     free · {changes.length} changes

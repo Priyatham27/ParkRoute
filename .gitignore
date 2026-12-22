@@ -11,3 +11,4 @@ __pycache__/
 *.log
 .ruff_cache/
 frontend/next-env.d.ts
+/audit/

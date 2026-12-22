@@ -14,10 +14,12 @@ try {
     if (r.status() >= 400) errors.push(r.url());
   });
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    if (m.type() === "error" && !m.location().url.startsWith("https://tile.openstreetmap.org/")) errors.push(m.text());
   });
   await page.addInitScript(()=>localStorage.setItem("parkroute.map","grid"))
-  await page.goto("http://127.0.0.1:3000");
+  await page.addInitScript(k=>sessionStorage.setItem("dispatcher",k),process.env.PARKROUTE_ADMIN_KEY)
+  await page.request.post((process.env.DRIVER_TEST_URL||"http://127.0.0.1:3000")+"/api/scenarios/load",{headers:{Authorization:"Bearer "+process.env.PARKROUTE_ADMIN_KEY},data:{scenario:0}})
+  await page.goto(process.env.DRIVER_TEST_URL||"http://127.0.0.1:3000");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   const action = async (name) => {
@@ -42,7 +44,7 @@ try {
   const stepped=await action("Step");
   if(stepped.now!==30)throw Error("step");
   await action("Play or pause");
-  const tick=await page.waitForResponse(r=>r.url().endsWith("/simulation/step")&&r.request().method()==="POST")
+  const tick=await page.waitForResponse(r=>r.url().endsWith("/simulation/state")&&r.request().method()==="GET")
   if((await tick.json()).now<=stepped.now)throw Error("clock");
   await action("Play or pause");
   await click("Bay Reservations");

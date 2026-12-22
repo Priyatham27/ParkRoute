@@ -212,8 +212,8 @@ export function DisplayTools({
             </div>
             <div role="status">{status}</div>
             <p>
-              Everyone using this link shares the same simulation. Changes by
-              one judge affect the others.
+              Dashboard access requires a dispatcher key. Never share that key.
+              Use Open Driver App for vehicle-scoped previews.
             </p>
           </>
         )}

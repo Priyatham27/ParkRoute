@@ -13,6 +13,7 @@ names = [
     "High-Density Deliveries",
     "Mini â€¢ 8 deliveries",
     "Reservation conflict",
+    "Driver field demo",
 ]
 
 
@@ -23,7 +24,7 @@ class Model(BaseModel):
 
 
 class Config(Model):
-    scenario: int = Field(0, ge=0, le=7)
+    scenario: int = Field(0, ge=0, le=8)
     seed: int = Field(42, ge=0, le=99999999)
     customers: int = Field(24, ge=0, le=80)
     vehicles: int = Field(4, ge=1, le=12)
@@ -126,13 +127,14 @@ def preset(i):
             dict(customers=40),
             dict(customers=8, bays=2, vehicles=2),
             dict(customers=2, bays=2, vehicles=2),
+            dict(customers=4, bays=3, vehicles=2, meters=320),
         ][i],
     )
 
 
 def generate(c):
     r = Random(c.seed)
-    hero = c.scenario == 7
+    hero = c.scenario in (7, 8)
     spots = [(6, 7), (10, 7), (15, 10), (14, 4), (5, 11), (9, 3), (17, 7), (3, 4)]
     bays = [
         Bay(
@@ -179,4 +181,9 @@ def generate(c):
                 weight=round(r.uniform(0.6, 3.6), 1),
             )
         )
+    if c.scenario == 8:
+        for d, node in zip(ds, [n(7, 7), n(7, 7), n(16, 10), n(16, 10)]):
+            d.node = node
+            if d.id in ("D03", "D04"):
+                d.service = 720
     return vans, bays, ds

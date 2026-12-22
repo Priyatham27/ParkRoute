@@ -12,7 +12,8 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(6000);
   await p.addInitScript(() => localStorage.setItem("parkroute.map", "grid"));
-  await p.goto("http://127.0.0.1:3000");
+  await p.addInitScript(k=>sessionStorage.setItem("dispatcher",k),process.env.PARKROUTE_ADMIN_KEY)
+  await p.goto(process.env.DRIVER_TEST_URL||"http://127.0.0.1:3000");
   const button = (name) => p.getByRole("button", { name, exact: true }).first();
   const click = (name) => button(name).click();
   const check = (theme) =>
@@ -93,7 +94,7 @@ try {
     const url = new URL(route.request().url());
     await route.fulfill({
       response: await p.request.fetch(
-        "http://127.0.0.1:3000" + url.pathname + url.search,
+        (process.env.DRIVER_TEST_URL||"http://127.0.0.1:3000") + url.pathname + url.search,{headers:route.request().headers()},
       ),
     });
   });

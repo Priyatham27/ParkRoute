@@ -286,16 +286,35 @@ def progress(x, now):
     )
 
 
-def solve(c, data, m, old=None, now=0, delays=None, adaptive=False):
+def solve(
+    c,
+    data,
+    m,
+    old=None,
+    now=0,
+    delays=None,
+    adaptive=False,
+    locked=None,
+    exclusions=None,
+    origins=None,
+):
     clock = perf_counter()
     vs, bs, ds = data
     previous = (old or {}).get("rows", [])
-    rows = [x for x in previous if x["start"] < now]
+    rows = (
+        list(locked)
+        if locked is not None
+        else [x for x in previous if x["start"] < now]
+    )
+    manifests = {}
+    available = {}
+    disabled = {v.id for v in vs if v.disabled}
     fixed = (
         [
             x
             for x in previous
             if x["start"] >= now
+            and x["vehicle"] not in disabled
             and any(
                 b.id == x["bay"] and not b.closed and x["lane"] < b.capacity for b in bs
             )
@@ -310,8 +329,12 @@ def solve(c, data, m, old=None, now=0, delays=None, adaptive=False):
     for v in vs:
         history = [x for x in rows if x["vehicle"] == v.id]
         origin = history[-1]["route"][-1] if history else v.node
+        origin = (origins or {}).get(v.id, origin)
         t = history[-1]["end"] if history else 0
-        hold = (delays or {}).get(v.id, 0)
+        previous_release = (old or {}).get("available", {}).get(v.id, v.ready)
+        release = max(previous_release, now, t, v.ready) + (delays or {}).get(v.id, 0)
+        available[v.id] = release
+        hold = release - max(now, t, v.ready)
         prefix = None
         t0 = max(now, t, v.ready)
         moving = next(
@@ -322,30 +345,34 @@ def solve(c, data, m, old=None, now=0, delays=None, adaptive=False):
             ),
             None,
         )
-        if moving:
+        if moving and locked is None:
             t = moving["depart"]
             prefix = progress(moving, now)
             origin = prefix["route"][-1]
-            hold += prefix["remaining"]
-        elif v.id in saved:
+
+        elif v.id in saved and locked is None:
             prefix = saved[v.id].copy()
             origin = prefix["route"][-1]
             t = prefix["depart"]
             prefix["wait"] = now - t - prefix["delay"] - prefix["drive"]
         else:
             t = t0
-        pending = []
-        load = 0
-        for d in sorted(ds, key=lambda d: -d.priority):
-            if (
-                d.vehicle == v.id
-                and d.id not in served
-                and load + d.weight <= v.capacity
-                and not v.disabled
-            ):
-                pending.append(d)
-                load += d.weight
-        seq, opts = plan(c, v, pending, bs, m, origin, t0 + hold)
+        # Once dispatched, replanning cannot load new parcels.
+        loaded = (old or {}).get("manifests", {}).get(v.id)
+        owned = sorted((d for d in ds if d.vehicle == v.id), key=lambda d: -d.priority)
+        if loaded is None:
+            loaded = []
+            load = 0
+            for d in owned:
+                if load + d.weight <= v.capacity:
+                    loaded.append(d.id)
+                    load += d.weight
+        manifests[v.id] = loaded
+        pending = [
+            d for d in owned if d.id in loaded and d.id not in served and not v.disabled
+        ]
+        allowed = [b for b in bs if b.id not in (exclusions or {}).get(v.id, [])]
+        seq, opts = plan(c, v, pending, allowed, m, origin, t0 + hold)
         if m == 3 and fixed:
             # Retain future groups in original order while still feasible.
             keep = []
@@ -393,7 +420,18 @@ def solve(c, data, m, old=None, now=0, delays=None, adaptive=False):
                     if {d.id for d in candidate[1]} != ids:
                         continue
                     x = visit(c, v, pos, t, candidate, calendar, m, hold, True, prefix)
-                    if own and x["bay"] == own["bay"] and x["arrival"] <= own["start"]:
+                    if (
+                        own
+                        and x["bay"] == own["bay"]
+                        and x["arrival"] <= own["start"]
+                        and not any(
+                            prior["vehicle"] in disabled
+                            and prior["bay"] == own["bay"]
+                            and prior["start"] >= now
+                            and prior["start"] < own["start"]
+                            for prior in previous
+                        )
+                    ):
                         blocker = dict(own, start=0, end=own["start"])
                         x = visit(
                             c,
@@ -462,6 +500,8 @@ def solve(c, data, m, old=None, now=0, delays=None, adaptive=False):
         ),
     )
     return dict(
+        manifests=manifests,
+        available=available,
         method=m,
         stranded=stranded,
         rows=rows,
