@@ -55,15 +55,23 @@ async function size(page, sizes) {
   }
 }
 try {
-  await admin.addInitScript(
-    (key) => sessionStorage.setItem("dispatcher", key),
-    process.env.PARKROUTE_ADMIN_KEY,
-  );
+  if (process.env.PARKROUTE_PUBLIC_DEMO !== "true")
+    await admin.addInitScript(
+      (key) => sessionStorage.setItem("dispatcher", key),
+      process.env.PARKROUTE_ADMIN_KEY,
+    );
   await admin.goto(host);
   await admin
     .getByLabel("Operational mode")
     .selectOption({ label: "Live Operations" });
   await text(admin, "No dispatch yet");
+  if (process.env.PARKROUTE_PUBLIC_DEMO === "true") {
+    assert.equal(
+      await admin.evaluate(() => sessionStorage.getItem("dispatcher")),
+      null,
+    );
+    assert.equal(await admin.getByLabel("Dispatcher key").count(), 0);
+  }
   for (const [i, id] of ["A", "B", "C"].entries()) {
     await click(admin, "Parking");
     await fill({

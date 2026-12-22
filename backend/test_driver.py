@@ -285,6 +285,17 @@ def test_scoped_report_preserves_hold():
     assert m.state["runs"][3]["available"]["V01"] == 720
 
 
+def test_public_demo_access(monkeypatch):
+    client = TestClient(m.app)
+    for value in ("false", "1", "", "true", "false"):
+        monkeypatch.setenv("PARKROUTE_PUBLIC_DEMO", value)
+        expected = 200 if value == "true" else 401
+        for path in ("admin/version", "admin/live", "simulation/state"):
+            assert client.get("/api/" + path).status_code == expected
+        assert client.get("/api/driver/live/me").status_code == 401
+        assert client.get("/api/driver/me").status_code == 401
+
+
 def test_field_preview_is_scoped(monkeypatch):
     headers = {
         "x-forwarded-host": "127.0.0.1:3378",

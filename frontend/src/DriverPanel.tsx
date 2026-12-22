@@ -2,29 +2,46 @@
 import { useState, useEffect, ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Smartphone, Copy, ExternalLink } from "lucide-react";
-import { State, call, isFieldPreview } from "./types";
+import { State, call, SignInRequired } from "./types";
 
 export function AdminGate({ children }: { children: ReactNode }) {
   const [ready, set] = useState<boolean | null>(null),
     [error, warn] = useState("");
-  async function enter(k: string) {
-    sessionStorage.setItem("dispatcher", k);
+  async function enter(k?: string) {
+    if (k !== undefined) sessionStorage.setItem("dispatcher", k);
     try {
       await call("admin/version");
       set(true);
-    } catch {
-      set(false);
-      warn("Check dispatcher key and backend connection.");
+    } catch (e) {
+      if (e instanceof SignInRequired) {
+        sessionStorage.removeItem("dispatcher");
+        set(false);
+        warn(k === undefined ? "" : "Check the dispatcher key.");
+      } else {
+        set(null);
+        warn("Unable to reach the dispatch service.");
+      }
     }
   }
   useEffect(() => {
-    const k = sessionStorage.getItem("dispatcher");
-    if (isFieldPreview()) {
-      void call("admin/version").then(() => set(true), () => set(false));
-    } else if (k) queueMicrotask(() => void enter(k));
-    else queueMicrotask(() => set(false));
+    queueMicrotask(() => void enter());
   }, []);
-  if (ready === null) return null;
+  if (ready === null)
+    return (
+      <main role="status">
+        {error || "Connecting to dispatch..."}
+        {error && (
+          <button
+            onClick={() => {
+              warn("");
+              void enter();
+            }}
+          >
+            Retry connection
+          </button>
+        )}
+      </main>
+    );
   if (ready) return children;
   return (
     <main style={{ maxWidth: 460, margin: "12vh auto", padding: 20 }}>

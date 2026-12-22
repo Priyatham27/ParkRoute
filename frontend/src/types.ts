@@ -115,6 +115,8 @@ export const isFieldPreview = () =>
   typeof window !== "undefined" &&
   window.location.origin === "http://127.0.0.1:3378" &&
   api === "/api/";
+export class SignInRequired extends Error {}
+
 export async function call(path: string, body?: unknown, method = "POST") {
   const res = await fetch(api + path, {
     method: body === undefined ? "GET" : method,
@@ -126,6 +128,8 @@ export async function call(path: string, body?: unknown, method = "POST") {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401 && path === "admin/version")
+    throw new SignInRequired("Dispatcher sign-in required");
   const data = await res.json();
   if (!res.ok) {
     if (Array.isArray(data.detail)) {

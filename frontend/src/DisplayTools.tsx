@@ -212,7 +212,7 @@ export function DisplayTools({
             </div>
             <div role="status">{status}</div>
             <p>
-              Dashboard access requires a dispatcher key. Never share that key.
+              Public demo links give full dispatch access, including live locations. In private mode, keep the dispatcher key secret.
               Use Open Driver App for vehicle-scoped previews.
             </p>
           </>

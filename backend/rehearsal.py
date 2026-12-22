@@ -46,6 +46,7 @@ def run():
     env = dict(
         os.environ,
         PYTHONPATH=str(ROOT),
+        PARKROUTE_PUBLIC_DEMO="true" if "--public-demo" in sys.argv else "false",
         PARKROUTE_ADMIN_KEY=secrets.token_urlsafe(32),
         BACKEND_URL="http://127.0.0.1:8377",
         DRIVER_TEST_URL="http://127.0.0.1:3377",

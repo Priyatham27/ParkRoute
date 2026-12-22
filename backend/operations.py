@@ -69,6 +69,7 @@ async def authorize(request: Request, call_next):
         request.method != "OPTIONS"
         and path.startswith("/api/")
         and not path.startswith("/api/driver/")
+        and os.getenv("PARKROUTE_PUBLIC_DEMO", "").strip().lower() != "true"
         and not field_preview(request)
     ):
         if not secrets.compare_digest(bearer(request).encode(), ADMIN.encode()):

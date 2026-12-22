@@ -13,7 +13,9 @@ If no address appears, the launcher checks the HTTPS driver page repeatedly and 
 
 ## Laptop
 
-Sign in on the dashboard using the backend dispatcher key. A local backend generates .env.admin in its working directory when no key is configured. Choose Live Operations. A blank map area with a key warning means the Google browser integration is unavailable.
+For open access, set `PARKROUTE_PUBLIC_DEMO=true` in Railway on the backend service and deploy the changes. The dashboard opens automatically, including from judge QR links. Anyone can view shared locations, change deliveries, generate pairing codes and trigger routing requests. Use demo data only. Drivers still pair separately. To restore private access, end the demo shift, revoke driver sessions and deploy with the variable removed or set to `false`.
+
+In private mode, sign in on the dashboard using the backend dispatcher key. A local backend generates .env.admin in its working directory when no key is configured. Choose Live Operations. A blank map area with a key warning means the Google browser integration is unavailable.
 
 1. Open Parking. Click the map or type coordinates. Enter a bay ID, name, capacity, access rules, permitted vehicle if restricted, IST opening and closing hours, maximum minutes and search delay in seconds. Use hours 0 and 24 for continuous access. Enter reserved lane count and its release time in device-local time when relevant. Set failure cost in expected seconds.
 2. Verify actual permission independently, select the observed condition and choose a freshness period of 1–120 minutes. Save. Repeat for three to five candidates. Editing an ID refreshes its observation and requires selecting the condition again. CLOSED disables it. UNKNOWN and STALE cannot win.
