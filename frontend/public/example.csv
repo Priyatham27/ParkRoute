@@ -1,0 +1,3 @@
+﻿delivery_id,carrier_id,latitude,longitude,package_count,weight_kg,service_time_seconds,deadline
+C01,A,17.7238,83.3039,1,2,80,1500
+C02,B,17.7241,83.3052,2,3,120,1800
