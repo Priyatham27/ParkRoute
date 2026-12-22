@@ -644,6 +644,11 @@ def install_live(app):
 
     @app.post("/api/driver/live/pair")
     def exchange(body: LivePair, request: Request, response: Response):
+        bridge = getattr(app.state, "fleet_driver_bridge", None)
+        if bridge is not None:
+            handled = bridge.try_pair(body, request, response)
+            if handled is not None:
+                return handled
         with lock:
             s = deepcopy(current)
             t = s["ticket"]
@@ -692,12 +697,22 @@ def install_live(app):
 
     @app.get("/api/driver/live/me")
     def me(request: Request, since: int = -1):
+        bridge = getattr(app.state, "fleet_driver_bridge", None)
+        if bridge is not None:
+            handled = bridge.try_me(request, since)
+            if handled is not None:
+                return handled
         s = current
         check_session(s, request)
         return snapshot(s, since, False)
 
     @app.post("/api/driver/location")
     def locate(request: Request, body: Location):
+        bridge = getattr(app.state, "fleet_driver_bridge", None)
+        if bridge is not None:
+            handled = bridge.try_locate(request, body)
+            if handled is not None:
+                return handled
         with lock:
             s = current
             check_session(s, request)
@@ -721,6 +736,11 @@ def install_live(app):
 
     @app.delete("/api/driver/location")
     def stop(request: Request):
+        bridge = getattr(app.state, "fleet_driver_bridge", None)
+        if bridge is not None:
+            handled = bridge.try_stop_locate(request)
+            if handled is not None:
+                return handled
         with lock:
             check_session(current, request)
             s = deepcopy(current)
@@ -730,6 +750,11 @@ def install_live(app):
 
     @app.post("/api/driver/live/action")
     def command(request: Request, c: Command, response: Response):
+        bridge = getattr(app.state, "fleet_driver_bridge", None)
+        if bridge is not None:
+            handled = bridge.try_action(request, c, response)
+            if handled is not None:
+                return handled
         with lock:
             check_session(current, request)
             s = deepcopy(current)

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { api, call } from "./types";
 export type Point = { latitude: number; longitude: number };
 export type Fix = Point & {
@@ -42,6 +42,13 @@ type Line = {
   legs: { meters: number; seconds: number }[];
 };
 export type Live = {
+  fleet_mode?: boolean;
+  driver_id?: string;
+  driver_name?: string;
+  vehicle_id?: string;
+  vehicle_type?: string;
+  color?: string;
+  reservation_status?: string | null;
   invitation?: string | null;
   assignment: null | {
     vehicle: string;
@@ -50,6 +57,55 @@ export type Live = {
     meters: number;
     payload: number;
     stops: Stop[];
+  };
+  visits?: {
+    id: string;
+    bay_id: string;
+    bay_name: string;
+    visit_order: number;
+    lane_index: number;
+    stop_ids: string[];
+    arrival_time: number;
+    start_time: number;
+    end_time: number;
+    walk_meters: number;
+    drive_meters: number;
+    status: string;
+  }[];
+  all_deliveries?: {
+    delivery_id: string;
+    label: string;
+    latitude: number;
+    longitude: number;
+    package_count: number;
+    weight_kg: number;
+    service_seconds: number;
+    instructions: string;
+    priority: number;
+    status: string;
+    assigned_bay_id: string | null;
+    visit_id: string | null;
+    estimated_arrival: number | null;
+    completed_at: number | null;
+  }[];
+  earnings?: {
+    label: string;
+    rate_paise: number;
+    earned_paise: number;
+    remaining_paise: number;
+    max_achievable_paise: number;
+    original_projected_paise: number;
+    completed_stops: number;
+    failed_stops: number;
+    pending_stops: number;
+    transactions: {
+      id: string;
+      delivery_id: string;
+      amount_paise: number;
+      rate_paise: number;
+      ist_date: string;
+      created_at: number;
+    }[];
   };
   bays: Bay[];
   phase: string;

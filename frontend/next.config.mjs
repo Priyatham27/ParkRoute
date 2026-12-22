@@ -1,4 +1,4 @@
-﻿const backend = new URL(process.env.BACKEND_URL?.trim() || "http://127.0.0.1:8000");
+const backend = new URL(process.env.BACKEND_URL?.trim() || "http://127.0.0.1:8000");
 if (
   !["https:", "http:"].includes(backend.protocol) ||
   backend.pathname !== "/" ||
@@ -13,6 +13,7 @@ if (
 }
 
 export default {
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   async rewrites() {
     return [
       {

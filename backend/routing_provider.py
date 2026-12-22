@@ -125,11 +125,12 @@ class GoogleRoutingProvider:
                     raise ValueError()
                 if "fallbackInfo" in row:
                     raise RoutingError("Traffic-aware comparison unavailable.")
-                index = row["destinationIndex"]
-                if not 0 <= index < len(bays) or index in matrix:
+                index = row.get("destinationIndex", 0)
+                if type(index) != int or not 0 <= index < len(bays) or index in matrix:
                     raise ValueError()
+                cond = row.get("condition", "ROUTE_EXISTS" if "duration" in row else "ROUTE_NOT_FOUND")
                 matrix[index] = (
-                    parse_leg(row) if row["condition"] == "ROUTE_EXISTS" else None
+                    parse_leg(row) if cond == "ROUTE_EXISTS" else None
                 )
         except (KeyError, TypeError, ValueError, AttributeError):
             raise RoutingError("Incomplete traffic estimates.") from None
@@ -161,7 +162,7 @@ class GoogleRoutingProvider:
                 raise ValueError()
             return dict(
                 **parse_leg(r),
-                static=seconds(r["staticDuration"]),
+                static=seconds(r.get("staticDuration") or r["duration"]),
                 polyline=poly,
                 legs=legs,
             )

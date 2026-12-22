@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Workspace from "../Workspace";
 import { DriverPanel, AdminGate } from "../DriverPanel";
 import { DisplayTools, useAppearance } from "../DisplayTools";
@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { State, Row, Config, call, minutes, colors, methods } from "../types";
 import { Charts, Lab, download } from "../Research";
+import { SimulationAllocation } from "../SimulationAllocation";
 const MapView = dynamic(() => import("../Map"), { ssr: false });
 const pages = [
   "Overview",
@@ -938,7 +939,12 @@ function Console() {
             </div>
           )}
           {page === 4 && <Charts s={s} />}
-          {page === 5 && <Lab key={+c.scenario} s={s} />}
+          {page === 5 && (
+            <>
+              <Lab key={+c.scenario} s={s} />
+              <SimulationAllocation />
+            </>
+          )}
           {page === 6 && (
             <article>
               <h2>Dispatch defaults {speed}</h2>

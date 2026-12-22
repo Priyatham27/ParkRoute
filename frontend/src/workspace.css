@@ -1,4 +1,4 @@
-﻿.modes,
+.modes,
 .opRow {
   display: flex;
   gap: 12px;
@@ -20,9 +20,8 @@
   color: #bdcfe7;
 }
 #ops {
-  background: #f6f8fb;
-  color: #122235;
-  color-scheme: light;
+  background: var(--fleet-bg, #080f1c);
+  color: var(--fleet-text, #f1f5f9);
   min-height: 100dvh;
   padding: 20px max(14px, calc((100vw - 1580px) / 2));
   font:
@@ -30,6 +29,11 @@
     system-ui,
     sans-serif;
   overflow-wrap: anywhere;
+}
+[data-theme="light"] #ops {
+  background: #f6f8fb;
+  color: #122235;
+  color-scheme: light;
 }
 #ops h1 {
   font-size: 26px;
@@ -41,23 +45,23 @@
   font-weight: 700;
   margin: 12px 0;
 }
-#ops p {
+#ops p:not(.fleet-shell *) {
   font-size: 14px;
   color: #42556e;
   margin: 8px 0;
 }
-#ops p[role] {
+#ops p[role]:not(.fleet-shell *) {
   color: #9d3f0a;
   font-weight: 600;
 }
-#ops a,
+#ops a:not(.fleet-shell *),
 #driver.field a {
   color: #1264d8;
   text-decoration: underline;
   display: inline-block;
   padding: 10px 0;
 }
-#ops :is(button, input, select):not(.geoMap *) {
+#ops :is(button, input, select):not(.geoMap *):not(.fleet-shell *) {
   color: #122235;
   background: white;
   border: 1px solid #ccd7e4;
@@ -67,8 +71,8 @@
   max-width: 100%;
   margin: 3px 0;
 }
-#ops button.strong,
-#ops button:hover {
+#ops button.strong:not(.fleet-shell *),
+#ops button:not(.fleet-shell *):hover {
   background: #1264d8 !important;
   color: white !important;
 }
@@ -84,7 +88,7 @@
   display: block;
   margin-bottom: 12px;
 }
-#ops label {
+#ops label:not(.fleet-shell *) {
   color: #243b53;
   text-transform: none;
   font-size: 14px;

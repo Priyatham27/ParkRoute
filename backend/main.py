@@ -1,5 +1,7 @@
 from .research import install_research
 from .live_dispatch import install_live
+from .fleet_service import install_fleet
+from .fleet_sim import install_fleet_sim
 from .engine import *
 from fastapi import FastAPI, HTTPException, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -647,5 +649,9 @@ def inject(request: Request, body: Event):
 install(app, lock, lambda: state, publish)
 
 install_live(app)
+
+install_fleet(app)
+
+install_fleet_sim(app)
 
 install_research(app)
