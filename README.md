@@ -32,6 +32,9 @@ npm run dev -- -H 127.0.0.1
 
 For production use `npm run build` and `npm start -- -H 127.0.0.1` in frontend. Rebuild after frontend edits or changes to frontend/.env.local. Use the trailing slash from frontend/.env.example.
 
+## Vercel and Railway
+Set the Vercel project root to `frontend`. In Production, set `BACKEND_URL=https://parkroute-production.up.railway.app` without an API path. Leave `NEXT_PUBLIC_API_URL` unset or set it to `/api/` so the browser uses the same-origin Next.js proxy. Redeploy after changing these variables. Check that `/api/simulation/state` on the Vercel domain returns JSON. Local builds default to FastAPI on port 8000 when `BACKEND_URL` is unset.
+
 ## Appearance and judge access
 Use the header theme icon to choose Dark (default), Light or System. System follows the device while the page is open. Preferences stay in this browser.
 
