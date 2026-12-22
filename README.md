@@ -32,6 +32,13 @@ npm run dev -- -H 127.0.0.1
 
 For production use `npm run build` and `npm start -- -H 127.0.0.1` in frontend. Rebuild after frontend edits or changes to frontend/.env.local. Use the trailing slash from frontend/.env.example.
 
+## Appearance and judge access
+Use the header theme icon to choose Dark (default), Light or System. System follows the device while the page is open. Preferences stay in this browser.
+
+Open **Judge QR** in the header to share the dashboard. On a hosted site it uses the current origin without query strings or fragments. On localhost, paste the deployed frontend URL or a reachable LAN URL. Confirm that the address opens on a phone before printing. Use **Save PNG** for slides or **Copy link** to share directly. QR generation runs in the browser. Everyone using one backend shares the same simulation and controls.
+
+Run `node display-test.mjs` from frontend with both local services running to check themes, mobile layout and QR decoding. The test simulates a hosted origin locally.
+
 ## Phone layout
 The dashboard uses a bottom navigation bar on narrow screens. More opens Analytics, Research Lab and Settings. Tap the expand icon for a full-screen map. Select a vehicle to keep it in view as simulated playback advances. OpenStreetMap supplies the background. Routes and vehicle positions still come from the simulator.
 
@@ -50,4 +57,3 @@ Check /health on port 8000 if the map is absent. Keep both servers on loopback p
 
 ## Technical guide
 [Architecture](docs/ARCHITECTURE.md) · [Algorithms](docs/ALGORITHMS.md) · [API](docs/API.md) · [Research](docs/RESEARCH.md) · [Data](docs/DATA_SOURCES.md) · [Measured results](docs/BENCHMARKS.md) · [Jury Q&A](docs/JURY_DEFENSE.md) · [Limitations](docs/LIMITATIONS.md)
-

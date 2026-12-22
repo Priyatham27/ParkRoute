@@ -72,9 +72,15 @@ function Plot({
       </small>
       <ResponsiveContainer width="100%" height={205}>
         <Chart data={data}>
-          <XAxis dataKey="name" />
-          <YAxis width={48} />
-          <Tooltip contentStyle={{ background: "#111d30" }} />
+          <XAxis dataKey="name" stroke="var(--muted)" />
+          <YAxis width={48} stroke="var(--muted)" />
+          <Tooltip
+            contentStyle={{
+              background: "var(--panel)",
+              borderColor: "var(--line)",
+              borderRadius: 8,
+            }}
+          />
           {keys.map((k, i) =>
             line ? (
               <Line key={k} dataKey={k} stroke={palette[i]} />
@@ -94,12 +100,12 @@ function Plot({
   );
 }
 const palette = [
-  "#459afa",
-  "#27cbb0",
-  "#ffc271",
-  "#ae93ff",
-  "#8a9cb5",
-  "#f57583",
+  "var(--series0, #459afa)",
+  "var(--series1, #27cbb0)",
+  "var(--series2, #ffc271)",
+  "var(--series3, #ae93ff)",
+  "var(--series4, #8a9cb5)",
+  "var(--series5, #f57583)",
 ];
 export function Charts({ s }: { s: State }) {
   const [filter, set] = useState("");

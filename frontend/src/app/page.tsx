@@ -1,4 +1,5 @@
 ﻿"use client";
+import { DisplayTools, useAppearance } from "../DisplayTools";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useRef } from "react";
 import { create } from "zustand";
@@ -68,6 +69,7 @@ export default function Page() {
   );
 }
 function Console() {
+  const appearance = useAppearance();
   const { page, go } = useNav();
   const [mini, toggle] = useState(false),
     [method, choose] = useState(3),
@@ -286,6 +288,7 @@ function Console() {
         inspect={inspect}
         osm={osm}
         setMap={setMap}
+        light={appearance.light}
       />
     </article>
   );
@@ -731,7 +734,10 @@ function Console() {
             <MapPin />
             {pages[page]}
           </h1>
-          <em>SIMULATED DATA</em>
+          <div className="header-tools">
+            <em>SIMULATED DATA</em>
+            <DisplayTools {...appearance} />
+          </div>
           <select
             aria-label="Scenario"
             value={+c.scenario}
@@ -891,6 +897,7 @@ function Console() {
                 onClick={() => {
                   localStorage.removeItem("settings");
                   setMap(true);
+                  appearance.chooseTheme("dark");
                   send("scenarios/load", { scenario: 0 });
                 }}
               >

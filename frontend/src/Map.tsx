@@ -87,6 +87,7 @@ export default function MapView({
   inspect,
   osm,
   setMap,
+  light,
 }: {
   s: State;
   r: Run;
@@ -94,6 +95,7 @@ export default function MapView({
   inspect: (x: Row) => void;
   osm: boolean;
   setMap: (enabled: boolean) => void;
+  light: boolean;
 }) {
   const [hidden, set] = useState<string[]>(["Baseline"]);
   const [expanded, expand] = useState(false);
@@ -206,10 +208,14 @@ export default function MapView({
                     fillColor: [
                       22, 23, 42, 43, 173, 174, 193, 194, 250, 251,
                     ].includes(i)
-                      ? "#193e3b"
-                      : ["#172638", "#19293c", "#162436", "#1c2c40"][
-                          (i * 7) % 4
-                        ],
+                      ? light
+                        ? "#c6e7d5"
+                        : "#193e3b"
+                      : light
+                        ? "#e4ebf1"
+                        : ["#172638", "#19293c", "#162436", "#1c2c40"][
+                            (i * 7) % 4
+                          ],
                   }}
                 />
               );
@@ -219,7 +225,13 @@ export default function MapView({
                 key={i}
                 positions={line(a)}
                 pathOptions={{
-                  color: i % 5 === 2 ? "#415268" : "#2c3d50",
+                  color: light
+                    ? i % 5 === 2
+                      ? "#becbd8"
+                      : "#ffffff"
+                    : i % 5 === 2
+                      ? "#415268"
+                      : "#2c3d50",
                   weight: i % 5 === 2 ? 6 : 2,
                   opacity: 0.9,
                 }}
@@ -269,7 +281,7 @@ export default function MapView({
                 positions={line(x.foot)}
                 pathOptions={{
                   weight: 3,
-                  color: tiles ? "#743fb8" : "#c4a4ff",
+                  color: tiles || light ? "#743fb8" : "#c4a4ff",
                   dashArray: "5 6",
                   opacity: 1,
                 }}
@@ -392,9 +404,10 @@ export default function MapView({
       </MapContainer>
       <div className="legend">
         <span>{tiles ? "Simulated routes" : "Synthetic grid"}</span>{" "}
-        <b style={{ color: colors.A }}>━ SwiftDrop</b>
-        <b style={{ color: colors.B }}>━ UrbanParcel</b>
-        <b style={{ color: "#c4a4ff" }}>┄ Walk</b>● Stop <b>P Bay</b> D Depot
+        <b style={{ color: light ? "#1659ad" : colors.A }}>━ SwiftDrop</b>
+        <b style={{ color: light ? "#994500" : colors.B }}>━ UrbanParcel</b>
+        <b style={{ color: light ? "#673bb2" : "#c4a4ff" }}>┄ Walk</b>● Stop{" "}
+        <b>P Bay</b> D Depot
       </div>
     </div>
   );
