@@ -280,6 +280,7 @@ def run_allocation_comparison(req: SimAllocationRequest) -> dict[str, Any]:
         strategies_out[key] = {
             "strategy": key,
             "solver_status": res["solver_status"],
+            "warnings": res["warnings"],
             "solver_ms": res["solver_ms"],
             "served_count": res["served_count"],
             "unassigned_count": res["unassigned_count"],

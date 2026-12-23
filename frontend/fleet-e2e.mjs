@@ -57,10 +57,20 @@ try {
     await text(adminPage, "Public");
   }
 
+  await adminPage.getByLabel("Operational mode").selectOption({ label: "Historical Research" });
+  await click(adminPage, "Load historical evaluation");
+  await text(adminPage, "Held-out route errors");
+  await adminPage.getByLabel("Operational mode").selectOption({ label: "Live Operations" });
+
   // 1. Load Rushikonda demonstration fleet
   await click(adminPage, "Load Demo Fleet");
   await text(adminPage, "Loaded Rushikonda demonstration fleet");
   await adminPage.getByRole("button", { name: /Driver A/ }).first().waitFor();
+
+  for (const panel of ["Parking", "Optimization", "Earnings", "Analytics"]) {
+    await nav(panel);
+    await checkNoOverflow(adminPage, [[320, 780], [390, 844], [1366, 768]], panel);
+  }
 
   // 2. Cap DR01..DR03 payloads at 12 kg and register DR04 & DR05 (12 kg each)
   // so 4*12=48 < 48.6 kg guarantees ALL 5 drivers receive feasible assignments
@@ -86,6 +96,11 @@ try {
 
   // 3. Optimize under FAIRNESS so all 5 drivers reliably receive assignments
   await nav("Optimization");
+  const driverChecks = adminPage.locator(".fleet-card input[type=checkbox]");
+  assert.equal(await driverChecks.count(), 5);
+  for (const box of await driverChecks.all()) await box.uncheck();
+  assert(await adminPage.getByRole("button", {name: "Compare Efficiency vs Balanced vs Fairness"}).isDisabled());
+  for (const box of await driverChecks.all()) await box.check();
   await adminPage.getByLabel("Optimization strategy").selectOption("FAIRNESS");
   // Exercise the expiry UI without waiting two real minutes. The backend
   // clock and reservation expiry are independently covered by API tests.
@@ -96,6 +111,9 @@ try {
   await click(adminPage, "Run FAIRNESS Optimization");
   await text(adminPage, "Allocation preview expired");
   assert(await adminPage.getByRole("button", {name: "Confirm FAIRNESS Allocation"}).isDisabled());
+  await driverChecks.first().uncheck();
+  assert.equal(await adminPage.getByRole("button", {name: "Confirm FAIRNESS Allocation"}).count(), 0);
+  await driverChecks.first().check();
   await click(adminPage, "Compare Efficiency vs Balanced vs Fairness");
   await text(adminPage, "Allocation Preview");
   await text(adminPage, "Provider-Validated");
@@ -124,12 +142,12 @@ try {
       hasTouch: true,
       viewport: { width: 390, height: 844 },
       permissions: ["geolocation"],
-      geolocation: { latitude: 17.7812 + i * 0.0005, longitude: 83.3854, accuracy: 8 },
+      geolocation: { latitude: 17.7812 + i * 0.0005, longitude: 83.3759, accuracy: 8 },
     });
     const dPage = await ctx.newPage();
     dPage.on("pageerror", (e) => errors.push(`driver${i}:${e.message}`));
     dPage.setDefaultTimeout(15000);
-    await dPage.goto(host + "/driver/live");
+    await dPage.goto(host + (i === 0 ? "/driver" : "/driver/live"));
     await dPage.getByLabel("Driver code").fill(code);
     await click(dPage, "Connect");
     await dPage.getByRole("button", { name: "Start Shift" }).waitFor();

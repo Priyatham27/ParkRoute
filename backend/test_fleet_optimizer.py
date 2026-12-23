@@ -148,8 +148,8 @@ def test_strategy_budget_bounds_and_unavailable_driver():
     assert eff["served_count"] == bal["served_count"] == fair["served_count"] == 15
     assert "DR03" not in eff["fairness"]["delivery_distribution"]
     e_cost = eff["metrics"]["total_operational_time_seconds"]
-    assert bal["metrics"]["total_operational_time_seconds"] <= int(e_cost * 1.10) + 5
-    assert fair["metrics"]["total_operational_time_seconds"] <= int(e_cost * 1.25) + 5
+    assert bal["metrics"]["total_operational_time_seconds"] <= e_cost * 110 // 100
+    assert fair["metrics"]["total_operational_time_seconds"] <= e_cost * 125 // 100
     assert bal["fairness"]["earnings_gap_paise"] <= eff["fairness"]["earnings_gap_paise"]
 
 
@@ -195,7 +195,7 @@ def test_shared_parking_capacity_prevents_overlap():
     stops = DEMO_DELIVERIES[:2]
     res = optimize_fleet(
         depot=DEMO_DEPOT,
-        drivers=DEMO_DRIVERS[:2],
+        drivers=[dict(d, payload_kg=4) for d in DEMO_DRIVERS[:2]],
         deliveries=stops,
         bays=bays,
         provider=LocalEstimateProvider(),
@@ -204,9 +204,9 @@ def test_shared_parking_capacity_prevents_overlap():
     )
     assert res["served_count"] == 2
     visits = res["visits"]
-    if len(visits) == 2:
-        v1, v2 = sorted(visits, key=lambda x: x["start_time"])
-        assert v1["end_time"] <= v2["start_time"]
+    assert len(visits) == 2
+    v1, v2 = sorted(visits, key=lambda x: x["start_time"])
+    assert v1["end_time"] + 30 <= v2["start_time"]
 
 
 def test_provider_failure_and_bounded_reoptimization():
@@ -355,3 +355,24 @@ def test_p0_02_experiment_b_duplicated_reservation_and_locked_visit_equivalent()
     assert res_both["served_count"] == res_only["served_count"]
     assert res_both["solver_status"] == res_only["solver_status"]
 
+
+def test_comparison_falls_back_to_validated_baseline(monkeypatch):
+    from . import fleet_optimizer as opt
+
+    def solve(**kwargs):
+        mode = kwargs["strategy"]
+        return {
+            "strategy": mode, "solver_status": "Validation budget exhausted" if mode == "BALANCED" else "Feasible",
+            "metrics": {"total_operational_time_seconds": 100 if mode == "EFFICIENCY" else 126},
+            "all_routes_validated": True, "solver_ms": 10, "telemetry": {}, "warnings": [],
+            "served_count": 2, "fairness": {"earnings_gap_paise": 0}, "visits": [mode],
+        }
+
+    monkeypatch.setattr(opt, "optimize_fleet", solve)
+    results = opt.compare_strategies(DEMO_DEPOT, DEMO_DRIVERS, DEMO_DELIVERIES, _bays(), LocalEstimateProvider())
+    for mode in ("BALANCED", "FAIRNESS"):
+        result = results["strategies"][mode]
+        assert result["strategy"] == mode and result["solver_status"] == "Feasible"
+        assert result["visits"] == ["EFFICIENCY"]
+        assert result["metrics"]["total_operational_time_seconds"] == 100
+        assert "validated Efficiency plan" in result["warnings"][0]

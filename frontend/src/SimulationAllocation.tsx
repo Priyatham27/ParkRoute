@@ -22,6 +22,7 @@ type SimScenario = {
 type SimStrategyResult = {
   strategy: "EFFICIENCY" | "BALANCED" | "FAIRNESS";
   solver_status: string;
+  warnings?: string[];
   solver_ms: number;
   served_count: number;
   unassigned_count: number;
@@ -259,6 +260,9 @@ export function SimulationAllocation() {
           <p>
             <strong>{data.label}</strong> · {data.deliveries_count} simulated stops · Seed {data.seed}
           </p>
+          {stratList.map(r => r.warnings?.map(w => (
+            <p className="warning" key={r.strategy + w}>{r.strategy} {w}</p>
+          )))}
           <div className="overflow-auto">
             <table>
               <thead>

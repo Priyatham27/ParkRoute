@@ -1277,12 +1277,18 @@ export function OptimizationPanel({
   );
   const [preview, setPreview] = useState<OptimizationPreviewResponse | null>(null);
 
+  const eligibleIds = snapshot.drivers
+    .filter((d) => d.available && selectedDrivers.includes(d.id))
+    .map((d) => d.id);
+
   async function runOptimization(compareAll: boolean) {
+    if (!eligibleIds.length) return;
+    setPreview(null);
     setBusy(true);
     try {
       const res: OptimizationPreviewResponse = await call("admin/fleet/optimize/preview", {
         strategy,
-        driver_ids: selectedDrivers.length ? selectedDrivers : null,
+        driver_ids: eligibleIds,
         compare_all: compareAll,
       });
       setPreview(res);
@@ -1295,7 +1301,7 @@ export function OptimizationPanel({
   }
 
   async function confirmPlan() {
-    if (!preview) return;
+    if (!preview || !canConfirm) return;
     setBusy(true);
     try {
       const next = await call("admin/fleet/optimize/confirm", {
@@ -1317,6 +1323,10 @@ export function OptimizationPanel({
     : null;
   const stalePreview = preview && preview.state_version !== snapshot.state_version;
   const expired = useExpired(preview?.expires_at);
+  const canConfirm = !!activeResult && !busy && !expired && !stalePreview &&
+    eligibleIds.length > 0 && activeResult.strategy === strategy &&
+    activeResult.served_count > 0 && activeResult.all_routes_validated === true &&
+    ["Optimal", "Feasible"].includes(activeResult.solver_status);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -1342,7 +1352,11 @@ export function OptimizationPanel({
             <select
               aria-label="Optimization strategy"
               value={strategy}
-              onChange={(e) => setStrategy(e.target.value as "EFFICIENCY" | "BALANCED" | "FAIRNESS")}
+              disabled={busy}
+              onChange={(e) => {
+                if (!preview?.comparisons) setPreview(null);
+                setStrategy(e.target.value as typeof strategy);
+              }}
               style={{
                 background: "var(--fleet-input)",
                 border: "1px solid var(--fleet-line)",
@@ -1363,24 +1377,26 @@ export function OptimizationPanel({
             <label key={d.id} className="fleet-check">
               <input
                 type="checkbox"
-                disabled={!d.available}
+                disabled={busy || !d.available}
                 checked={d.available && selectedDrivers.includes(d.id)}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setPreview(null);
                   setSelectedDrivers((prev) =>
                     e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id),
-                  )
-                }
+                  );
+                }}
               />
               <span style={{ color: d.color, fontWeight: 700 }}>{d.id}</span> ({d.name})
             </label>
           ))}
         </div>
 
+        {!eligibleIds.length && <p role="alert">Select at least one available driver.</p>}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button
             type="button"
             className="fleet-btn primary"
-            disabled={busy || !snapshot.deliveries.length}
+            disabled={busy || !eligibleIds.length || !snapshot.deliveries.length}
             onClick={() => runOptimization(false)}
           >
             {busy ? "Solving…" : `Run ${strategy} Optimization`}
@@ -1388,7 +1404,7 @@ export function OptimizationPanel({
           <button
             type="button"
             className="fleet-btn"
-            disabled={busy || !snapshot.deliveries.length}
+            disabled={busy || !eligibleIds.length || !snapshot.deliveries.length}
             onClick={() => runOptimization(true)}
           >
             Compare Efficiency vs Balanced vs Fairness
@@ -1397,13 +1413,7 @@ export function OptimizationPanel({
             <button
               type="button"
               className="fleet-btn primary"
-              disabled={
-                busy ||
-                expired ||
-                !!stalePreview ||
-                activeResult.served_count === 0 ||
-                activeResult.all_routes_validated === false
-              }
+              disabled={!canConfirm}
               onClick={confirmPlan}
             >
               <CheckCircle2 size={15} /> Confirm {strategy} Allocation
@@ -1458,10 +1468,12 @@ export function OptimizationPanel({
                   Earnings gap: <strong>{formatINR(r.fairness.earnings_gap_paise)}</strong> · Jain&apos;s:{" "}
                   <strong>{r.fairness.jains_fairness_index ?? "N/A"}</strong>
                 </p>
+                {r.warnings.map(w => <p key={w} className="fleet-error-text">{w}</p>)}
                 <button
                   type="button"
                   className={`fleet-btn ${selected ? "primary" : ""}`}
                   style={{ marginTop: 8, width: "100%" }}
+                  disabled={busy}
                   onClick={() => setStrategy(k)}
                 >
                   {selected ? "Selected" : `Select ${k}`}

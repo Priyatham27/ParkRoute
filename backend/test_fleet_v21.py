@@ -1135,3 +1135,33 @@ def test_partial_handoff_retains_untransferred_custody(monkeypatch, tmp_path):
         assert admin.patch(driver, json={"available": True}).status_code == 409
     finally:
         engine.dispose()
+
+
+def test_empty_driver_selection_and_over_budget_confirmation(monkeypatch, tmp_path):
+    _, svc, admin, engine = _make_app(monkeypatch, tmp_path)
+    try:
+        path = "/api/admin/fleet/optimize"
+        assert admin.post(path + "/preview", json={"driver_ids": []}).status_code == 422
+        preview = _small_fleet(admin, monkeypatch, confirm=False)
+        cached = svc.pending_previews[preview["preview_id"]]
+        cached["strategy"] = "BALANCED"
+        cached["result"]["metrics"].update(efficiency_reference_cost_seconds=100, total_operational_time_seconds=111)
+        response = admin.post(path + "/confirm", json={"preview_id": preview["preview_id"]})
+        assert response.status_code == 422 and "budget" in response.text
+        assert not svc.get_admin_snapshot()["reservations"]
+    finally:
+        engine.dispose()
+
+
+def test_demo_replacement_advances_poll_version(monkeypatch, tmp_path):
+    _, svc, admin, engine = _make_app(monkeypatch, tmp_path)
+    try:
+        before = _small_fleet(admin, monkeypatch)
+        response = admin.post("/api/admin/fleet/demo/load", json={"confirm_replace": True})
+        assert response.is_success, response.text
+        fresh = response.json()
+        assert fresh["dispatch"]["id"] != before["dispatch"]["id"]
+        assert fresh["state_version"] > before["state_version"]
+        assert fresh["dispatch"]["status"] == "DRAFT"
+    finally:
+        engine.dispose()

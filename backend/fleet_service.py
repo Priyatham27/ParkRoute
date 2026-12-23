@@ -50,6 +50,7 @@ from .fleet_demo import (
 )
 from .fleet_optimizer import (
     SOLVER_STATUS_FEASIBLE,
+    STRATEGY_BUDGET_PCT,
     SOLVER_STATUS_INFEASIBLE,
     SOLVER_STATUS_NO_ROUTE,
     SOLVER_STATUS_OPTIMAL,
@@ -1765,6 +1766,11 @@ class FleetService:
                     422,
                     "Cannot confirm allocation containing unvalidated live routes.",
                 )
+            metrics = result["metrics"]
+            reference = metrics.get("efficiency_reference_cost_seconds")
+            if (chosen_strategy != "EFFICIENCY" and reference and
+                    metrics["total_operational_time_seconds"] > reference * STRATEGY_BUDGET_PCT[chosen_strategy] // 100):
+                raise HTTPException(422, "Allocation exceeds the selected strategy budget. Run optimization again.")
             if result["served_count"] == 0:
                 raise HTTPException(
                     422,
@@ -2658,7 +2664,8 @@ class FleetService:
                             depot_lat=DEMO_DEPOT["latitude"],
                             depot_lng=DEMO_DEPOT["longitude"],
                             earning_rate_paise=DEMO_EARNING_RATE_PAISE,
-                            state_version=1,
+                            # Polling clients discard older snapshots across dispatch changes.
+                            state_version=dispatch.state_version + 1,
                             route_version=1,
                             created_at=now,
                         )

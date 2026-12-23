@@ -24,6 +24,7 @@ SOLVER_STATUS_PROVIDER_UNAVAILABLE = "Routing provider unavailable"
 SOLVER_STATUS_NO_ROUTE = "Unresolved routing (no provider route exists)"
 SOLVER_STATUS_VALIDATION_EXHAUSTED = "Validation budget exhausted"
 
+LANE_BUFFER_SECONDS = 30
 STRATEGY_BUDGET_PCT = {
     "EFFICIENCY": 100,
     "BALANCED": 110,
@@ -849,7 +850,7 @@ def _solve_cp_sat(
                     lane_bools.append(lb)
                     lane_choice[(v_idx, s, b_i, lane)] = lb
                     iv = model.NewOptionalIntervalVar(
-                        sv_time, ov, ev, lb, f"iv_{v_idx}_{s}_{b_i}_{lane}"
+                        sv_time, ov + LANE_BUFFER_SECONDS, ev + LANE_BUFFER_SECONDS, lb, f"iv_{v_idx}_{s}_{b_i}_{lane}"
                     )
                     bay_lane_intervals[(b_i, lane)].append(iv)
                 model.Add(sum(lane_bools) == sum(bay_group_vars[b_i]))
@@ -1537,85 +1538,82 @@ def optimize_fleet(
         round_partial_walks: dict[Any, dict[str, Any]] = {}
         round_total_op = 0
 
-        for drv_id, d_visits in sorted(visits_by_driver.items()):
-            d_visits.sort(key=lambda x: x["visit_order"])
-            drv = drv_by_id[drv_id]
-            prev_end_rel = max(0, int(math.ceil(float(drv.get("ready_time", base_epoch)) - base_epoch)))
-            driver_chain_ok = True
-            for v in d_visits:
-                vo = v["visit_order"]
-                d_res, w_res, meta = visit_drive_walk[(drv_id, vo)]
-                if not d_res or not w_res or not driver_chain_ok:
-                    driver_chain_ok = False
-                    schedule_ok = False
-                    continue
-                b_idx = bay_idx_map[v["bay_id"]]
-                b = bay_by_id[v["bay_id"]]
-                lane = int(v["lane_index"])
-                open_rel, close_rel, ttl_rel = bay_windows[v["bay_id"]]
-                actual_drive_s = int(d_res["seconds"])
-                actual_walk_s = int(w_res["seconds"])
-                actual_occ_s = int(v["search_seconds"]) + actual_walk_s + int(v["service_seconds"])
-                arr_rel = prev_end_rel + actual_drive_s
-                st_rel = max(arr_rel, open_rel)
-                lane_ivs = sorted(occupied_lanes.get((b_idx, lane), []))
-                for fs, fe in lane_ivs:
-                    if st_rel + actual_occ_s <= fs:
-                        break
-                    if fe > st_rel:
-                        st_rel = fe
-                end_rel = st_rel + actual_occ_s
-
-                # Check bay hours, TTL, and max duration after realistic wait
-                win_ok = (
-                    (ttl_rel >= 86400 or st_rel <= ttl_rel)
-                    and (close_rel >= 86400 or end_rel <= close_rel)
-                    and actual_occ_s <= int(b["max_minutes"]) * 60
-                )
-                if not win_ok:
-                    driver_chain_ok = False
-                    schedule_ok = False
-                    invalidated = True
-                    # Push back bay candidate if lane window, close, or TTL exceeded
-                    if abs(actual_drive_s - int(v["drive_seconds"])) <= 5 and abs(actual_walk_s - int(v["walk_seconds"])) <= 5:
-                        excluded_keys.add((v["bay_id"], tuple(v["stop_ids"])))
-                    for sid in v["stop_ids"]:
-                        extra_stop_reasons.setdefault(
-                            sid,
-                            "Validated route timing conflicts with parking availability, hours, or reservations.",
-                        )
-                    continue
-
-                occupied_lanes.setdefault((b_idx, lane), []).append((st_rel, end_rel))
-                wait_s = st_rel - arr_rel
-                round_total_op += (
-                    actual_drive_s
-                    + wait_s
-                    + int(v["search_seconds"])
-                    + actual_walk_s
-                    + int(v["service_seconds"])
-                    + int(v["disruption_seconds"])
-                )
-                v_adj = dict(v)
-                v_adj["arrival_time"] = float(base_epoch + arr_rel)
-                v_adj["start_time"] = float(base_epoch + st_rel)
-                v_adj["end_time"] = float(base_epoch + end_rel)
-                v_adj["wait_seconds"] = wait_s
-                round_partial_visits.append(v_adj)
-                round_partial_drives[meta["d_key"]] = d_res
-                round_partial_walks[meta["w_key"]] = w_res
-                prev_end_rel = end_rel
-
-        if (
-            not invalidated
-            and schedule_ok
-            and efficiency_ref_override is not None
-            and strategy != "EFFICIENCY"
-        ):
-            cap_limit = (int(efficiency_ref_override) * STRATEGY_BUDGET_PCT[strategy]) // 100
-            if round_total_op > cap_limit:
-                invalidated = True
+        # Replay the solver's lane order. Grouping by driver can reverse shared slots.
+        ready = {key: max(0, math.ceil(float(d.get("ready_time", base_epoch)) - base_epoch))
+                 for key, d in drv_by_id.items()}
+        blocked = set()
+        for v in sorted(sol["visits"], key=lambda visit: (visit["start_rel"], visit["visit_order"])):
+            drv_id = v["driver_id"]
+            prev_end_rel = ready[drv_id]
+            vo = v["visit_order"]
+            d_res, w_res, meta = visit_drive_walk[(drv_id, vo)]
+            if not d_res or not w_res or drv_id in blocked:
+                blocked.add(drv_id)
                 schedule_ok = False
+                continue
+            b_idx = bay_idx_map[v["bay_id"]]
+            b = bay_by_id[v["bay_id"]]
+            lane = int(v["lane_index"])
+            open_rel, close_rel, ttl_rel = bay_windows[v["bay_id"]]
+            actual_drive_s = int(d_res["seconds"])
+            actual_walk_s = int(w_res["seconds"])
+            actual_occ_s = int(v["search_seconds"]) + actual_walk_s + int(v["service_seconds"])
+            arr_rel = prev_end_rel + actual_drive_s
+            st_rel = max(arr_rel, open_rel)
+            lane_ivs = sorted(occupied_lanes.get((b_idx, lane), []))
+            for fs, fe in lane_ivs:
+                if st_rel + actual_occ_s + LANE_BUFFER_SECONDS <= fs:
+                    break
+                if fe > st_rel:
+                    st_rel = fe
+            end_rel = st_rel + actual_occ_s
+
+            # Check bay hours, TTL, and max duration after realistic wait
+            win_ok = (
+                (ttl_rel >= 86400 or st_rel <= ttl_rel)
+                and (close_rel >= 86400 or end_rel <= close_rel)
+                and actual_occ_s <= int(b["max_minutes"]) * 60
+            )
+            if not win_ok:
+                blocked.add(drv_id)
+                schedule_ok = False
+                invalidated = True
+                # Push back bay candidate if lane window, close, or TTL exceeded
+                if abs(actual_drive_s - int(v["drive_seconds"])) <= 5 and abs(actual_walk_s - int(v["walk_seconds"])) <= 5:
+                    excluded_keys.add((v["bay_id"], tuple(v["stop_ids"])))
+                for sid in v["stop_ids"]:
+                    extra_stop_reasons.setdefault(
+                        sid,
+                        "Validated route timing conflicts with parking availability, hours, or reservations.",
+                    )
+                continue
+
+            occupied_lanes.setdefault((b_idx, lane), []).append((st_rel, end_rel + LANE_BUFFER_SECONDS))
+            wait_s = st_rel - arr_rel
+            round_total_op += (
+                actual_drive_s
+                + wait_s
+                + int(v["search_seconds"])
+                + actual_walk_s
+                + int(v["service_seconds"])
+                + int(v["disruption_seconds"])
+            )
+            v_adj = dict(v)
+            v_adj["arrival_time"] = float(base_epoch + arr_rel)
+            v_adj["start_time"] = float(base_epoch + st_rel)
+            v_adj["end_time"] = float(base_epoch + end_rel)
+            v_adj["wait_seconds"] = wait_s
+            round_partial_visits.append(v_adj)
+            round_partial_drives[meta["d_key"]] = d_res
+            round_partial_walks[meta["w_key"]] = w_res
+            ready[drv_id] = end_rel
+
+        reference = efficiency_ref_override or sol.get("efficiency_ref_cost")
+        if strategy != "EFFICIENCY" and reference and round_total_op > reference * STRATEGY_BUDGET_PCT[strategy] // 100:
+            # Never retain over-budget visits as a publishable partial plan.
+            invalidated = True
+            schedule_ok = False
+            round_partial_visits.clear()
 
         if round_partial_visits and len(round_partial_visits) >= len(last_partial_visits):
             last_partial_visits = round_partial_visits
@@ -1672,7 +1670,7 @@ def optimize_fleet(
         chosen_reasons.update(extra_stop_reasons)
         chosen_drives = last_partial_drives
         chosen_walks = last_partial_walks
-        all_validated = True
+        all_validated = partial_status == SOLVER_STATUS_FEASIBLE
     else:
         # Zero validated visits exist! Classify failure accurately (NEVER Optimal/Feasible)
         if last_sol and last_sol["solver_status"] == SOLVER_STATUS_TIMEOUT and no_route_rejects == 0:
@@ -2129,6 +2127,21 @@ def compare_strategies(
             _route_cache=shared_cache,
         )
         res.pop("_stage2_snapshot", None)
+        # The validated baseline is also feasible under either relaxed budget.
+        # Keep coverage and fairness at least as good as the baseline on timeout.
+        if (eff["all_routes_validated"] and eff["solver_status"] in (SOLVER_STATUS_OPTIMAL, SOLVER_STATUS_FEASIBLE)
+                and e_ref and (
+                    res["solver_status"] not in (SOLVER_STATUS_OPTIMAL, SOLVER_STATUS_FEASIBLE)
+                    or not res["all_routes_validated"]
+                    or res["served_count"] < eff["served_count"]
+                    or res["metrics"]["total_operational_time_seconds"] > e_ref * STRATEGY_BUDGET_PCT[strat] // 100
+                    or res["fairness"]["earnings_gap_paise"] > eff["fairness"]["earnings_gap_paise"]
+                )):
+            res = dict(eff, strategy=strat, solver_status=SOLVER_STATUS_FEASIBLE,
+                       solver_ms=res["solver_ms"],
+                       telemetry=dict(res["telemetry"], final_solver_status=SOLVER_STATUS_FEASIBLE),
+                       metrics=dict(eff["metrics"], efficiency_reference_cost_seconds=e_ref, cost_vs_efficiency_pct=0.0),
+                       warnings=[*eff["warnings"], f"{strat.title()} used the validated Efficiency plan. No qualifying alternative was found within the solve limit."])
         results[strat] = res
     return {
         "strategies": results,

@@ -110,7 +110,7 @@ class BayUpsert(Model):
 
 class OptimizePreviewRequest(Model):
     strategy: Literal["EFFICIENCY", "BALANCED", "FAIRNESS"] = "BALANCED"
-    driver_ids: list[str] | None = None
+    driver_ids: list[str] | None = Field(None, min_length=1)
     compare_all: bool = False
 
 

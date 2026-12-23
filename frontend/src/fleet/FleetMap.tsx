@@ -66,6 +66,7 @@ export function FleetMap({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [zoom, setZoom] = useState(15);
   const [mapError, setMapError] = useState("");
   const [showRoutes, setShowRoutes] = useState(true);
   const [showWalks, setShowWalks] = useState(true);
@@ -120,6 +121,7 @@ export function FleetMap({
 
   useEffect(() => {
     if (!map) return;
+    const zoomListener = map.addListener("zoom_changed", () => setZoom(map.getZoom() ?? 15));
     const listener = map.addListener("click", (e: google.maps.MapMouseEvent) => {
       if (e.latLng && onPickPoint) {
         onPickPoint({
@@ -128,7 +130,7 @@ export function FleetMap({
         });
       }
     });
-    return () => listener.remove();
+    return () => { listener.remove(); zoomListener.remove(); };
   }, [map, onPickPoint]);
 
   useEffect(() => {
@@ -141,6 +143,23 @@ export function FleetMap({
     const box = new google.maps.LatLngBounds();
     const info = infoRef.current;
 
+    type Pin = {
+      pt: FleetPoint;
+      badge: string;
+      title: string;
+      bg: string;
+      shape: "circle" | "square" | "pill";
+      extraBorder: string;
+      onClick?: () => void;
+    };
+    const groups: Pin[][] = [];
+    // Google Maps uses a 256-pixel Web Mercator world at zoom zero.
+    // The map projection may still be loading on the first render.
+    const scale = 256 * 2 ** zoom;
+    const project = (point: FleetPoint) => ({
+      x: scale * point.longitude / 360,
+      y: scale * Math.asinh(Math.tan(point.latitude * Math.PI / 180)) / (2 * Math.PI),
+    });
     const addMarker = (
       pt: FleetPoint,
       badge: string,
@@ -152,6 +171,24 @@ export function FleetMap({
     ) => {
       const pos = { lat: pt.latitude, lng: pt.longitude };
       box.extend(pos);
+      // Compare label footprints in projected pixels without moving the underlying stops.
+      const xy = project(pt);
+      const group = groups.find(items => {
+        const other = project(items[0].pt);
+        const width = Math.max(68, 22 + 4 * (badge.length + items[0].badge.length));
+        return Math.abs(xy.x - other.x) < width && Math.abs(xy.y - other.y) < 36;
+      });
+      const pin = { pt, badge, title, bg, shape, extraBorder, onClick };
+      if (group) group.push(pin);
+      else groups.push([pin]);
+    };
+
+    const renderGroup = (items: Pin[]) => {
+      const { pt, bg, shape, extraBorder, onClick } = items[0];
+      const pos = { lat: pt.latitude, lng: pt.longitude };
+      const grouped = items.length > 1;
+      const badge = grouped ? String(items.length) + " pins" : items[0].badge;
+      const title = items.map(item => item.title).join("\n");
       const el = document.createElement("div");
       el.textContent = badge;
       const radius = shape === "circle" ? "999px" : shape === "square" ? "6px" : "14px";
@@ -163,10 +200,21 @@ export function FleetMap({
         content: el,
       });
       marker.addListener("click", () => {
-        if (onClick) onClick();
+        if (grouped && (map.getZoom() ?? 0) < 20) {
+          map.panTo(pos);
+          map.setZoom(Math.min(20, (map.getZoom() ?? 15) + 2));
+          return;
+        }
+        if (!grouped && onClick) onClick();
         if (info) {
           const boxEl = document.createElement("div");
-          boxEl.textContent = title;
+          for (const item of items) {
+            const row = document.createElement(item.onClick ? "button" : "div");
+            row.textContent = item.title;
+            row.style.display = "block";
+            if (item.onClick) row.addEventListener("click", item.onClick);
+            boxEl.appendChild(row);
+          }
           boxEl.style.cssText = "color:#0f172a;font:600 13px/1.4 Inter,sans-serif;max-width:260px;";
           info.setContent(boxEl);
           info.open({ map, anchor: marker });
@@ -290,6 +338,7 @@ export function FleetMap({
       }
     }
 
+    groups.forEach(renderGroup);
     boundsRef.current = box;
 
     if (followDriver && selectedDriver) {
@@ -310,7 +359,7 @@ export function FleetMap({
         fittedKeyRef.current = fitKey;
       }
     }
-  }, [map, snapshot, selectedDriver, showRoutes, showWalks, showParking, followDriver, onSelectDriver]);
+  }, [map, zoom, snapshot, selectedDriver, showRoutes, showWalks, showParking, followDriver, onSelectDriver]);
 
   return (
     <div className={`fleet-map-wrap ${fullscreen ? "fleet-map-fullscreen" : ""}`}>

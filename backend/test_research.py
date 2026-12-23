@@ -39,3 +39,13 @@ def check_sample(tmp_path):
     assert predict(Estimate(count=5, **dim))["outside"]
     assert features([dict(dim, planned_service_time_seconds=400)]) == features([dim])
     assert np.isnan(features([{}])[1])
+
+
+def test_bundled_evaluation_without_raw_downloads(tmp_path, monkeypatch):
+    from . import research
+
+    monkeypatch.delenv("PARKROUTE_AMAZON_DIR", raising=False)
+    monkeypatch.setattr(research, "FOLDER", tmp_path)
+    report, routes, predict = research.trained.__wrapped__()
+    assert len(routes) == 13 and report["used"] > 0 and len(report["scores"]) == 3
+    assert predict(Estimate(count=1, depth_cm=15, height_cm=8, width_cm=12))["seconds"] >= 0

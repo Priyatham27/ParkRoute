@@ -1,6 +1,10 @@
 """Historical-only service imputation. No dispatcher or provider inputs."""
 
+import gzip
+import json
 import math
+import os
+from pathlib import Path
 from functools import lru_cache
 from statistics import median
 from threading import Lock
@@ -99,21 +103,25 @@ def evaluate(x, y, groups):
 
 
 def train(folder):
+    return _train(extract(folder, 20), check_matrix=True)
+
+
+def _train(dataset, *, check_matrix):
     routes = {}
     x = []
     y = []
     groups = []
     missing = packages = windows = records = 0
-    for route in extract(folder, 20):
+    for route in dataset:
         rid = route["id"]
-        matrix = route["travel_times"]
-        if not matrix:
+        matrix = route.get("travel_times")
+        if check_matrix and not matrix:
             raise ValueError("Missing matrix")
         rows = []
         for code, s in route["stops"].items():
             if not s["package_count"]:
                 continue
-            if code not in matrix:
+            if check_matrix and code not in matrix:
                 raise ValueError("Missing travel times")
             records += 1
             rows.append(dict(id=code, **s))
@@ -166,7 +174,12 @@ lock = Lock()
 
 @lru_cache(maxsize=1)
 def trained():
-    return train(FOLDER)
+    # Railway deployments omit the ignored raw downloads. Keep explicitly
+    # configured datasets authoritative, including errors in custom input.
+    if os.getenv("PARKROUTE_AMAZON_DIR") or (FOLDER / "new_route_data.json").is_file() or (FOLDER / "route_data.json").is_file():
+        return train(FOLDER)
+    with gzip.open(Path(__file__).with_name("fixtures") / "service_stops.json.gz", "rt", encoding="utf8") as f:
+        return _train(json.load(f)["routes"], check_matrix=False)
 
 
 def get_data():

@@ -181,7 +181,8 @@ function useDispatch() {
   return { s, busy, offline, error, access, send, warn };
 }
 export default function Driver() {
-  return usePathname() === "/driver/live" ? (
+  const path = usePathname();
+  return path === "/driver" || path === "/driver/live" ? (
     <LiveDriver />
   ) : (
     <SimulationDriver />
@@ -313,7 +314,7 @@ function SimulationDriver() {
             onClick={() => {
               locate(d.node);
               expand(1);
-              router.push("/driver");
+              router.push("/driver/access");
             }}
           >
             View on map
@@ -746,7 +747,7 @@ function SimulationDriver() {
         {nav.map(([t, n, I]) => (
           <Link
             key={n}
-            href={t ? "/driver/" + t : "/driver"}
+            href={t ? "/driver/" + t : "/driver/access"}
             onClick={() => {
               if (!t) locate(undefined);
             }}

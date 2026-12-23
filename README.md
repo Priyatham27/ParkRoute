@@ -10,11 +10,17 @@ Select **Live Operations** for multi-driver fleet dispatch (1–5 drivers, up to
 ![Dispatch console](overview.png)
 
 ## ParkRoute 2.0 Highlights
-- **Multi-Driver Fleet Operations**: Manage 1–5 drivers and vehicles from a common depot with independent QR / 6-digit phone pairing at `/driver/live`.
+- **Multi-Driver Fleet Operations**: Manage 1–5 drivers and vehicles from a common depot with independent QR / 6-digit phone pairing at `/driver/live` or `/driver`. Simulation pairing still uses `/driver/access`.
 - **Constrained Fleet Optimization (`EFFICIENCY`, `BALANCED`, `FAIRNESS`)**: OR-Tools CP-SAT solver pairing Google traffic-aware driving legs with closed walking loops (≤4 stops, payload vs walking carry limits, shared bay capacity, and Jain's fairness index).
 - **Shared Parking Coordination & Replanning**: Fleet-wide multi-lane reservation calendar with overrun detection, bay closure replanning, and confirmed physical parcel handoff on driver dropout.
 - **Demonstration Earnings Ledger**: Atomic transactional ₹40/stop credits (`(dispatch_id, delivery_id)` unique constraint), rate snapshots, and IST driver/admin breakdowns.
 - **Rushikonda Demo Fleet**: One-click **Load Demo Fleet** (3 drivers, 15 stops, 5 fictional bays) plus CSV batch validation and template download.
+
+Planning leaves 30 seconds between new reservations on the same lane. Drivers must still verify that the bay is free. When a comparison cannot find a qualifying Balanced or Fairness alternative, the dashboard identifies the validated Efficiency plan used as a fallback.
+
+### Historical research data
+
+The bundled `backend/fixtures/service_stops.json.gz` contains stop-level aggregates from the [Amazon Last Mile Routing Research Challenge 2021](https://registry.opendata.aws/amazon-last-mile-challenges/) model apply sample under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Route IDs were replaced and coordinates, package identifiers and travel matrices omitted. The evaluation uses the same package dimensions, time windows and planned service times as the raw sample. Deployments without raw downloads use this file. Set `PARKROUTE_AMAZON_DIR` to use a separate complete dataset.
 
 ## Run locally
 
