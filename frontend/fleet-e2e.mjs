@@ -200,7 +200,22 @@ try {
   await p1.getByLabel("Reason").selectOption("Dispatcher assistance");
   await click(p1, "Send report");
   await nav("Activity");
+  const groups = adminPage.locator("details.fleet-activity");
+  const assistance = groups.filter({ hasText: "Dispatcher assistance" });
+  await assistance.locator("summary").waitFor();
+  assert.equal(await assistance.count(), 1);
+  assert.equal(await groups.count(), 6);
+  assert.equal(await adminPage.locator(".fleet-activity[open]").count(), 0);
+  await assistance.locator("summary").click();
   await text(adminPage, "Dispatcher assistance");
+  const delivered = groups.filter({ hasText: "delivered by" });
+  await delivered.locator("summary").click();
+  assert.equal(await adminPage.locator(".fleet-activity[open]").count(), 2);
+  await checkNoOverflow(adminPage, [[320, 720], [390, 844], [1366, 768]], "Activity");
+  await delivered.locator("summary").click();
+  await assistance.getByRole("button", { name: "Acknowledge" }).first().click();
+  await text(adminPage, "Issue acknowledged.");
+  assert.equal(await assistance.getAttribute("open"), "");
 
   // Check mobile Earnings tab on Driver 0 & Driver 1
   await click(p0, "Earnings");
@@ -364,6 +379,17 @@ try {
   await resetWorkspace();
   await nav("Deliveries");
   await importBatch(allOrders,15);
+  await click(adminPage,"Preview default CSV");
+  const confirmDefault = adminPage.getByRole("button",{name:"Confirm Import (6 stops)"});
+  await confirmDefault.waitFor();
+  assert(await confirmDefault.isDisabled());
+  await adminPage.getByLabel(/Replace 15 existing stops/).check();
+  const imported = adminPage.waitForResponse(r => r.url().endsWith("/deliveries/import"));
+  await confirmDefault.click();
+  const replacement = await (await imported).json();
+  assert.equal(replacement.snapshot.deliveries.length,6);
+  assert.equal(replacement.imported,6);
+  console.log("Six-stop default preview and explicit replacement passed");
   console.log("Presenter reset, manual entry, CSV append and full batch passed");
   assert.deepEqual(errors, []);
   console.log(`Multi-driver v2.1 E2E passed (${driverPages.length} simultaneous phones, 0 errors).`);

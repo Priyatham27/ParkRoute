@@ -11,6 +11,7 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Download,
   MapPin,
 
@@ -424,6 +425,15 @@ export function DeliveriesPanel({
   const [statusFilter, setStatusFilter] = useState("");
   const [fieldErr, setFieldErr] = useState<{ field: string; message: string } | null>(null);
 
+  const [defaultBatch, setDefaultBatch] = useState(false);
+  const missingDemoBays = [
+    { id: "P01", latitude: 17.785096, longitude: 83.381066 },
+    { id: "P02", latitude: 17.781017, longitude: 83.380590 },
+  ].filter(point => !snapshot.bays.some(bay =>
+    bay.permitted && bay.condition === "AVAILABLE_REPORTED" &&
+    Math.abs(bay.latitude - point.latitude) < 0.000001 &&
+    Math.abs(bay.longitude - point.longitude) < 0.000001
+  ));
   const [replaceExisting, setReplaceExisting] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [csvPreview, setCsvPreview] = useState<{
@@ -513,9 +523,18 @@ export function DeliveriesPanel({
     }
   }
 
-  async function previewCsv(textVal: string) {
+  async function previewCsv(textVal?: string) {
     setBusy(true);
+    setCsvPreview(null);
     try {
+      if (textVal === undefined) {
+        const file = await fetch("/demo/parkroute-default.csv");
+        if (!file.ok) throw new Error("Cannot load the default CSV. Retry or upload a downloaded copy.");
+        textVal = await file.text();
+        setCsvText(textVal);
+        setDefaultBatch(true);
+        setReplaceExisting(false);
+      }
       const res = await call("admin/fleet/deliveries/import", {
         csv_text: textVal,
         confirm: false,
@@ -528,8 +547,9 @@ export function DeliveriesPanel({
     }
   }
 
+  const needsReplacement = defaultBatch && snapshot.deliveries.length > 0 && !replaceExisting;
   async function confirmCsv() {
-    if (!csvPreview?.valid) return;
+    if (!csvPreview?.valid || needsReplacement) return;
     setBusy(true);
     try {
       const res = await call("admin/fleet/deliveries/import", {
@@ -540,6 +560,7 @@ export function DeliveriesPanel({
       onRefresh(res.snapshot);
       setCsvPreview(null);
       setCsvText("");
+      setDefaultBatch(false);
       setReplaceExisting(false);
       notify(`Imported ${res.imported} delivery stops.`);
     } catch (err) {
@@ -726,8 +747,24 @@ export function DeliveriesPanel({
           </h2>
           <div className="fleet-field" style={{ marginBottom: 10 }}>
             <div className="demo-file-links">
-              <a href="/demo/parkroute-15.csv" download>All 15 stops</a>
-              <a href="/demo/parkroute-remaining-12.csv" download>Remaining 12 after D01?D03</a>
+              <button type="button" className="fleet-btn primary"
+                disabled={busy || snapshot.dispatch.status !== "DRAFT"}
+                onClick={() => previewCsv()}>
+                Preview default CSV
+              </button>
+              <a href="/demo/parkroute-default.csv" download>6 stops for 2 drivers</a>
+            </div>
+            <small>Two walking loops at the demo bays below. Use Compare in Optimization, then choose Balanced.</small>
+            <small>P01 (17.785096, 83.381066) &middot; P02 (17.781017, 83.380590)</small>
+            {defaultBatch && missingDemoBays.length > 0 && (
+              <p role="alert" className="fleet-error-text">
+                Check Parking before optimizing. Add or refresh these demo bays at the listed coordinates:{" "}
+                {missingDemoBays.map(b => b.id).join(", ")}.
+              </p>
+            )}
+            <div className="demo-file-links">
+              <a href="/demo/parkroute-15.csv" download>5-bay example: all 15 stops</a>
+              <a href="/demo/parkroute-remaining-12.csv" download>5-bay example: D04 through D15</a>
               <a href="/demo/parkroute-guide.html" target="_blank" rel="noreferrer">Manual entry sheet &amp; scripts</a>
             </div>
             {snapshot.deliveries.length > 0 && (
@@ -737,15 +774,19 @@ export function DeliveriesPanel({
                 Replace {snapshot.deliveries.length} existing stops instead of appending
               </label>
             )}
+            {needsReplacement && <small role="status">Check Replace above to switch this draft to the six demo stops. No orders change until you confirm.</small>}
             <label htmlFor="csv-upload">Upload CSV File</label>
             <input
               id="csv-upload"
+              disabled={busy}
               type="file"
               accept=".csv,text/csv"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 const txt = await file.text();
+                setDefaultBatch(false);
+                setReplaceExisting(false);
                 setCsvText(txt);
                 void previewCsv(txt);
               }}
@@ -755,9 +796,11 @@ export function DeliveriesPanel({
             <label htmlFor="csv-paste">Or Paste CSV Rows</label>
             <textarea
               id="csv-paste"
+              disabled={busy}
               rows={4}
               value={csvText}
               onChange={(e) => {
+                setDefaultBatch(false);
                 setCsvText(e.target.value);
                 setCsvPreview(null);
               }}
@@ -777,7 +820,7 @@ export function DeliveriesPanel({
               <button
                 type="button"
                 className="fleet-btn primary"
-                disabled={busy}
+                disabled={busy || needsReplacement}
                 onClick={confirmCsv}
               >
                 <CheckCircle2 size={14} /> Confirm Import ({csvPreview.summary?.row_count} stops)
@@ -1833,52 +1876,76 @@ export function ActivitySettingsPanel({
   }
 
   if (mode === "activity") {
+    const groups = new Map<string | null, typeof snapshot.events>();
+    for (const driver of snapshot.drivers) groups.set(driver.id, []);
+    for (const event of snapshot.events) {
+      const id = event.driver_id || null;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id)!.push(event);
+    }
+    const openIssues = new Set(snapshot.open_issues.map((issue) => issue.id));
+
     return (
       <div className="fleet-card">
         <h2>Fleet Activity & Operational Alerts ({snapshot.events.length})</h2>
-        {!snapshot.events.length && <p style={{ color: "var(--fleet-muted)" }}>No activity recorded yet.</p>}
-        {snapshot.events.map((ev) => (
-          <div key={ev.id} className="fleet-driver-row">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-              <strong>
-                {ev.message} {ev.note ? `· ${ev.note}` : ""}
-              </strong>
-              <small style={{ color: "var(--fleet-muted)" }}>{formatISTTime(ev.created_at)}</small>
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <span className="fleet-pill">{ev.kind}</span>
-              {ev.driver_id && <span className="fleet-pill teal">{ev.driver_id}</span>}
-              {ev.bay_id && <span className="fleet-pill">{ev.bay_id}</span>}
-              {!ev.resolved &&
-                ["parking", "issue", "help", "failure", "overrun", "dropout"].includes(ev.kind) && (
-                  <button
-                    type="button"
-                    className="fleet-btn"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        onRefresh(
-                          await call(`admin/fleet/issues/${ev.id}/resolve`, {
-                            note: "Acknowledged by dispatcher",
-                            clear_exclusion: ev.kind === "parking",
-                            replan: false,
-                          }),
-                        );
-                        notify("Issue acknowledged.");
-                      } catch (err) {
-                        notify((err as Error).message, true);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    <ShieldAlert size={13} /> Acknowledge
-                  </button>
-                )}
-            </div>
-          </div>
-        ))}
+        {!groups.size && <p>No activity recorded yet.</p>}
+        {Array.from(groups, ([id, events]) => {
+          const driver = snapshot.drivers.find((item) => item.id === id);
+          const alerts = events.filter((event) => openIssues.has(event.id)).length;
+          return (
+            <details className="fleet-activity" key={id ? "driver-" + id : "fleet"}>
+              <summary>
+                <span className="fleet-activity-dot" style={{ background: driver?.color ?? "var(--fleet-muted)" }} />
+                <span className="fleet-activity-title">
+                  <strong>{id ?? "Fleet-wide activity"}{driver && <> &middot; {driver.name}</>}</strong>
+                  <small>{events.length} {events.length === 1 ? "event" : "events"}
+                    {events.length > 0 && <> &middot; Latest {formatISTTime(events[0].created_at)}</>}</small>
+                </span>
+                {alerts > 0 && <span className="fleet-pill warn">{alerts} open {alerts === 1 ? "alert" : "alerts"}</span>}
+                <ChevronDown size={18} aria-hidden="true" />
+              </summary>
+              {!events.length && <p>No activity recorded yet.</p>}
+              {events.map((ev) => (
+                <div key={ev.id} className="fleet-activity-event">
+                  <div>
+                    <strong>{ev.message}{ev.note && <> &middot; {ev.note}</>}</strong>
+                    <small>{formatISTTime(ev.created_at)}</small>
+                  </div>
+                  <div>
+                    <span className="fleet-pill">{ev.kind}</span>
+                    {ev.bay_id && <span className="fleet-pill">{ev.bay_id}</span>}
+                    {openIssues.has(ev.id) && (
+                      <button
+                        type="button"
+                        className="fleet-btn"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            onRefresh(
+                              await call(`admin/fleet/issues/${ev.id}/resolve`, {
+                                note: "Acknowledged by dispatcher",
+                                clear_exclusion: ev.kind === "parking",
+                                replan: false,
+                              }),
+                            );
+                            notify("Issue acknowledged.");
+                          } catch (err) {
+                            notify((err as Error).message, true);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <ShieldAlert size={13} /> Acknowledge
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </details>
+          );
+        })}
       </div>
     );
   }

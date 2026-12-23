@@ -1,0 +1,7 @@
+delivery_id,label,latitude,longitude,package_count,weight_kg,service_time_seconds,instructions,priority,deadline_minutes_from_now
+D01,North Apartments,17.785546,83.381166,1,2,60,Reception desk,2,
+D02,North Pharmacy,17.784846,83.380716,2,3,75,Ground floor,3,
+D03,North Offices,17.784616,83.381246,1,2,60,Gate A,2,
+D04,South Apartments,17.781467,83.380690,1,2,60,Reception desk,2,
+D05,South Pharmacy,17.780767,83.380240,2,3,75,Ground floor,3,
+D06,South Offices,17.780617,83.379970,1,2,60,Gate B,2,
