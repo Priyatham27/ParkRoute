@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, LocateFixed } from "lucide-react";
+import { driverPin } from "../driverPin";
+import { MapPin, Maximize2, Minimize2, LocateFixed } from "lucide-react";
 import { mapsKey } from "../LiveMap";
 import { FleetPoint, FleetSnapshot, formatINR, formatISTTime } from "./types";
 
@@ -148,9 +149,8 @@ export function FleetMap({
       badge: string;
       title: string;
       bg: string;
-      shape: "circle" | "square" | "pill";
+      shape: "circle" | "square";
       extraBorder: string;
-      onClick?: () => void;
     };
     const groups: Pin[][] = [];
     // Google Maps uses a 256-pixel Web Mercator world at zoom zero.
@@ -165,9 +165,8 @@ export function FleetMap({
       badge: string,
       title: string,
       bg: string,
-      shape: "pill" | "circle" | "square" = "pill",
+      shape: Pin["shape"],
       extraBorder = "#ffffff",
-      onClick?: () => void,
     ) => {
       const pos = { lat: pt.latitude, lng: pt.longitude };
       box.extend(pos);
@@ -178,20 +177,20 @@ export function FleetMap({
         const width = Math.max(68, 22 + 4 * (badge.length + items[0].badge.length));
         return Math.abs(xy.x - other.x) < width && Math.abs(xy.y - other.y) < 36;
       });
-      const pin = { pt, badge, title, bg, shape, extraBorder, onClick };
+      const pin = { pt, badge, title, bg, shape, extraBorder };
       if (group) group.push(pin);
       else groups.push([pin]);
     };
 
     const renderGroup = (items: Pin[]) => {
-      const { pt, bg, shape, extraBorder, onClick } = items[0];
+      const { pt, bg, shape, extraBorder } = items[0];
       const pos = { lat: pt.latitude, lng: pt.longitude };
       const grouped = items.length > 1;
       const badge = grouped ? String(items.length) + " pins" : items[0].badge;
       const title = items.map(item => item.title).join("\n");
       const el = document.createElement("div");
       el.textContent = badge;
-      const radius = shape === "circle" ? "999px" : shape === "square" ? "6px" : "14px";
+      const radius = shape === "circle" ? "999px" : "6px";
       el.style.cssText = `display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;min-width:28px;height:28px;border-radius:${radius};border:2px solid ${extraBorder};background:${bg};color:#fff;font:700 12px/1 Inter,sans-serif;box-shadow:0 2px 6px rgba(15,23,42,.35);cursor:pointer;`;
       const marker = new google.maps.marker.AdvancedMarkerElement({
         position: pos,
@@ -205,14 +204,12 @@ export function FleetMap({
           map.setZoom(Math.min(20, (map.getZoom() ?? 15) + 2));
           return;
         }
-        if (!grouped && onClick) onClick();
         if (info) {
           const boxEl = document.createElement("div");
           for (const item of items) {
-            const row = document.createElement(item.onClick ? "button" : "div");
+            const row = document.createElement("div");
             row.textContent = item.title;
             row.style.display = "block";
-            if (item.onClick) row.addEventListener("click", item.onClick);
             boxEl.appendChild(row);
           }
           boxEl.style.cssText = "color:#0f172a;font:600 13px/1.4 Inter,sans-serif;max-width:260px;";
@@ -282,22 +279,35 @@ export function FleetMap({
     }
 
     // Drivers & their live GPS/manual positions
-    for (const d of snapshot.drivers) {
-      if (selectedDriver && d.id !== selectedDriver) continue;
-      if (d.location) {
-        const stale = d.gps_status === "STALE";
-        const manual = d.location.source === "MANUAL";
-        const title = `${d.id} (${d.name}) · ${d.vehicle_id} · ${d.phase.replaceAll("_", " ")} · ${d.location.source}${d.location.accuracy ? ` ±${Math.ceil(d.location.accuracy)}m` : ""} · Earned ${formatINR(d.earned_paise)}`;
-        addMarker(
-          d.location,
-          `${d.id}${manual ? "·M" : stale ? "·!" : ""}`,
-          title,
-          d.color,
-          "pill",
-          stale ? "#F59E0B" : "#FFFFFF",
-          () => onSelectDriver(d.id),
-        );
-      }
+    const visible = snapshot.drivers.filter(d => d.location && (!selectedDriver || d.id === selectedDriver));
+    for (const d of visible) {
+      if (!d.location) continue;
+      const { latitude: lat, longitude: lng } = d.location;
+      const peers = visible.filter(other => other.location?.latitude === lat && other.location.longitude === lng);
+      const offset = (peers.indexOf(d) - (peers.length - 1) / 2) * 54;
+      const stale = d.gps_status === "STALE";
+      const manual = d.location.source === "MANUAL";
+      const title = `${d.id} (${d.name}) · ${d.vehicle_id} · ${d.phase.replaceAll("_", " ")} · ${d.location.source}${d.location.accuracy ? ` ±${Math.ceil(d.location.accuracy)}m` : ""} · Earned ${formatINR(d.earned_paise)}`;
+      const label = d.id + (manual ? " M" : "") + (stale ? " !" : "");
+      box.extend({ lat, lng });
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map,
+        position: { lat, lng },
+        title,
+        zIndex: 1000,
+        content: driverPin(d.color, label, stale, offset),
+      });
+      marker.addListener("click", () => {
+        onSelectDriver(d.id);
+        if (info) {
+          const node = document.createElement("div");
+          node.style.color = "#0f172a";
+          node.textContent = title;
+          info.setContent(node);
+          info.open({ map, anchor: marker });
+        }
+      });
+      markersRef.current.push(marker);
     }
 
     // Vehicle-specific routes and walking circuits
@@ -456,8 +466,8 @@ export function FleetMap({
         <span>■ Bay (Teal=Open, Amber=Occupied, Red=Closed)</span>
         <span>● Stop (✓=Completed)</span>
         {snapshot.drivers.map((d) => (
-          <span key={d.id} style={{ color: d.color, fontWeight: 700 }}>
-            ● {d.id} ({d.vehicle_id})
+          <span key={d.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 700 }}>
+            <MapPin size={16} fill={d.color} color="white" aria-hidden="true" /> {d.id} ({d.vehicle_id})
           </span>
         ))}
         <span>— Solid: Drive · ┄ Dashed: Walk circuit</span>

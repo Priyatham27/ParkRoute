@@ -1,5 +1,7 @@
 ﻿"use client";
 import { useEffect, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
+import { driverPin } from "./driverPin";
 import { Live, Point, condition, gps } from "./live";
 
 export const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -95,7 +97,7 @@ export function LiveMap({
       info = new google.maps.InfoWindow();
     const markers: google.maps.marker.AdvancedMarkerElement[] = [],
       lines: google.maps.Polyline[] = [];
-    function pin(p: Point, label: string, title: string, color: string) {
+    function pin(p: Point, label: string, title: string, color: string, location = false) {
       const position = coords(p);
       box.extend(position);
       const el = document.createElement("span");
@@ -107,7 +109,8 @@ export function LiveMap({
         position,
         map,
         title,
-        content: el,
+        content: location ? driverPin(color) : el,
+        zIndex: location ? 1000 : undefined,
       });
       marker.addListener("click", () => {
         const node = document.createElement("div");
@@ -135,7 +138,7 @@ export function LiveMap({
           "#9c4410",
         );
     });
-    if (s.location) pin(s.location, "●", gps(s.location), "#1264D8");
+    if (s.location) pin(s.location, "", gps(s.location), s.color || "#1264D8", true);
     function line(poly: string, color: string) {
       if (!poly) return;
       const path = google.maps.geometry.encoding.decodePath(poly);
@@ -203,7 +206,7 @@ export function LiveMap({
         )
       )}
       <small className="geoKey">
-        ● Driver · P Parking · 1 Stop · Blue drive · Purple walk
+        <MapPin size={15} fill={s.color || "#1264D8"} color="white" style={{ flexShrink: 0 }} aria-hidden="true" /> Driver · P Parking · 1 Stop · Blue drive · Purple walk
       </small>
     </div>
   );
