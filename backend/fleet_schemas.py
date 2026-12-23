@@ -7,7 +7,7 @@ import io
 import math
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 
 from .domain import Model
 from .fleet_db import DRIVER_COLORS
@@ -106,6 +106,51 @@ class BayUpsert(Model):
         if self.busy_lanes > self.capacity:
             raise ValueError("Reserved busy lanes cannot exceed bay capacity.")
         return self
+
+
+class ParkingCsvRequest(Model):
+    csv_text: str = Field(min_length=1, max_length=200000)
+    confirm: bool = False
+    update_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
+def parse_parking_csv(text: str, now: float) -> list[BayUpsert]:
+    reader = csv.reader(io.StringIO(text.lstrip("\ufeff").strip()), strict=True)
+    try:
+        headers = [field.strip() for field in next(reader, [])]
+        required = {"id", "name", "latitude", "longitude", "capacity", "permitted", "status"}
+        missing = required.difference(headers)
+        if missing:
+            raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
+        if len(set(headers)) != len(headers) or set(headers).difference(BayUpsert.model_fields):
+            raise ValueError("Duplicate or unknown column. Check the parking template.")
+        bays = []
+        seen = set()
+        for row in reader:
+            if not row:
+                continue
+            if len(bays) >= 100:
+                raise ValueError("Import up to 100 parking bays at a time.")
+            if len(row) != len(headers):
+                raise ValueError(f"Row {reader.line_num}: expected {len(headers)} fields.")
+            data = {key: value.strip() for key, value in zip(headers, row)}
+            try:
+                bay = BayUpsert.model_validate(data)
+            except ValidationError as exc:
+                err = exc.errors()[0]
+                field = err["loc"][0] if err["loc"] else "bay"
+                raise ValueError(f"Row {reader.line_num}, {field}: {err['msg']}") from exc
+            if bay.id in seen:
+                raise ValueError(f"Row {reader.line_num}: duplicate bay ID {bay.id}.")
+            if bay.busy_lanes and bay.busy_until <= now:
+                raise ValueError(f"Row {reader.line_num}: busy_until must be in the future.")
+            bays.append(bay)
+            seen.add(bay.id)
+    except csv.Error as exc:
+        raise ValueError(f"Row {reader.line_num}: invalid CSV ({exc}).") from exc
+    if not bays:
+        raise ValueError("Include at least one parking bay.")
+    return bays
 
 
 class OptimizePreviewRequest(Model):

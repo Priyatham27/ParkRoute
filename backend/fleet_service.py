@@ -65,6 +65,8 @@ from .fleet_optimizer import (
 )
 from .fleet_schemas import (
     BayUpsert,
+    ParkingCsvRequest,
+    parse_parking_csv,
     CsvImportRequest,
     DeliveryCreate,
     DeliveryPatch,
@@ -1416,6 +1418,72 @@ class FleetService:
     # ------------------------------------------------------------------
     # Parking Bay Management
     # ------------------------------------------------------------------
+    @staticmethod
+    def _record_bay(session, body: BayUpsert, now: float) -> ParkingBay:
+        bay = session.get(ParkingBay, body.id)
+        if bay is None:
+            bay = ParkingBay(id=body.id)
+            session.add(bay)
+        bay.name = body.name
+        bay.latitude = body.latitude
+        bay.longitude = body.longitude
+        bay.capacity = body.capacity
+        bay.access = body.access
+        bay.permitted = body.permitted
+        bay.restricted_vehicle = body.restricted_vehicle
+        bay.opens = body.opens
+        bay.closes = body.closes
+        bay.max_minutes = body.max_minutes
+        bay.search_seconds = body.search_seconds
+        bay.failure_seconds = body.failure_seconds
+        bay.status = body.status
+        bay.ttl_minutes = body.ttl_minutes
+        bay.observed_at = now
+        bay.reporter = "Dispatcher"
+        bay.busy_lanes = body.busy_lanes
+        bay.busy_until = body.busy_until
+        bay.is_fictional_demo = body.is_fictional_demo
+        bay.updated_at = now
+
+        session.add(
+            ParkingObservation(
+                id=uuid4().hex,
+                bay_id=bay.id,
+                status=bay.status,
+                reporter="Dispatcher",
+                ttl_minutes=bay.ttl_minutes,
+                busy_lanes=bay.busy_lanes,
+                busy_until=bay.busy_until,
+                note=body.note,
+                observed_at=now,
+            )
+        )
+        return bay
+
+    def import_parking(self, body: ParkingCsvRequest) -> dict[str, Any]:
+        with self.lock:
+            now = time.time()
+            try:
+                bays = parse_parking_csv(body.csv_text, now)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            with self.SessionFactory() as session, session.begin():
+                existing = session.scalars(
+                    select(ParkingBay.id).where(ParkingBay.id.in_([bay.id for bay in bays]))
+                ).all()
+                if not body.confirm:
+                    return {"rows": [bay.model_dump() for bay in bays], "existing": existing}
+                dispatch = self._get_or_create_current_dispatch(session)
+                if dispatch.status != "DRAFT":
+                    raise HTTPException(409, "Import parking before confirming dispatch. Use observations during a live route.")
+                if set(existing) != set(body.update_ids):
+                    raise HTTPException(409, "Preview again and confirm updates to existing bays.")
+                for bay in bays:
+                    self._record_bay(session, bay, now)
+                self._log_event(session, dispatch.id, f"Imported {len(bays)} parking bays from CSV")
+                self._bump_state(session, dispatch)
+        return self.get_admin_snapshot()
+
     def upsert_bay(self, body: BayUpsert) -> dict[str, Any]:
         now = time.time()
         affected_drivers: list[str] = []
@@ -1425,44 +1493,7 @@ class FleetService:
                     if body.busy_lanes and body.busy_until <= now:
                         raise HTTPException(422, "Reserved busy_until timestamp must be in the future.")
                     dispatch = self._get_or_create_current_dispatch(session)
-                    bay = session.get(ParkingBay, body.id)
-                    if bay is None:
-                        bay = ParkingBay(id=body.id)
-                        session.add(bay)
-                    bay.name = body.name
-                    bay.latitude = body.latitude
-                    bay.longitude = body.longitude
-                    bay.capacity = body.capacity
-                    bay.access = body.access
-                    bay.permitted = body.permitted
-                    bay.restricted_vehicle = body.restricted_vehicle
-                    bay.opens = body.opens
-                    bay.closes = body.closes
-                    bay.max_minutes = body.max_minutes
-                    bay.search_seconds = body.search_seconds
-                    bay.failure_seconds = body.failure_seconds
-                    bay.status = body.status
-                    bay.ttl_minutes = body.ttl_minutes
-                    bay.observed_at = now
-                    bay.reporter = "Dispatcher"
-                    bay.busy_lanes = body.busy_lanes
-                    bay.busy_until = body.busy_until
-                    bay.is_fictional_demo = body.is_fictional_demo
-                    bay.updated_at = now
-
-                    session.add(
-                        ParkingObservation(
-                            id=uuid4().hex,
-                            bay_id=bay.id,
-                            status=bay.status,
-                            reporter="Dispatcher",
-                            ttl_minutes=bay.ttl_minutes,
-                            busy_lanes=bay.busy_lanes,
-                            busy_until=bay.busy_until,
-                            note=body.note,
-                            observed_at=now,
-                        )
-                    )
+                    bay = self._record_bay(session, body, now)
                     # Clear driver exclusions for this bay when dispatcher refreshes observation
                     shifts = session.scalars(
                         select(DriverShift).where(DriverShift.dispatch_id == dispatch.id)
@@ -3813,6 +3844,10 @@ def install_fleet(app, engine=None) -> FleetService:
             media_type="text/csv",
             headers={"Content-Disposition": 'attachment; filename="parkroute_deliveries_template.csv"'},
         )
+
+    @app.post("/api/admin/fleet/bays/import")
+    def import_parking(body: ParkingCsvRequest):
+        return svc.import_parking(body)
 
     @app.post("/api/admin/fleet/bays")
     def add_bay(body: BayUpsert):

@@ -425,10 +425,11 @@ export function DeliveriesPanel({
   const [statusFilter, setStatusFilter] = useState("");
   const [fieldErr, setFieldErr] = useState<{ field: string; message: string } | null>(null);
 
-  const [defaultBatch, setDefaultBatch] = useState(false);
+  const [defaultBatch, setDefaultBatch] = useState<6 | 8 | null>(null);
   const missingDemoBays = [
     { id: "P01", latitude: 17.785096, longitude: 83.381066 },
     { id: "P02", latitude: 17.781017, longitude: 83.380590 },
+    ...(defaultBatch === 8 ? [{ id: "P03", latitude: 17.777900, longitude: 83.367670 }] : []),
   ].filter(point => !snapshot.bays.some(bay =>
     bay.permitted && bay.condition === "AVAILABLE_REPORTED" &&
     Math.abs(bay.latitude - point.latitude) < 0.000001 &&
@@ -523,16 +524,16 @@ export function DeliveriesPanel({
     }
   }
 
-  async function previewCsv(textVal?: string) {
+  async function previewCsv(textVal?: string, demoSize: 6 | 8 = 6) {
     setBusy(true);
     setCsvPreview(null);
     try {
       if (textVal === undefined) {
-        const file = await fetch("/demo/parkroute-default.csv");
+        const file = await fetch(demoSize === 8 ? "/demo/parkroute-balanced-8.csv" : "/demo/parkroute-default.csv");
         if (!file.ok) throw new Error("Cannot load the default CSV. Retry or upload a downloaded copy.");
         textVal = await file.text();
         setCsvText(textVal);
-        setDefaultBatch(true);
+        setDefaultBatch(demoSize);
         setReplaceExisting(false);
       }
       const res = await call("admin/fleet/deliveries/import", {
@@ -547,7 +548,7 @@ export function DeliveriesPanel({
     }
   }
 
-  const needsReplacement = defaultBatch && snapshot.deliveries.length > 0 && !replaceExisting;
+  const needsReplacement = defaultBatch !== null && snapshot.deliveries.length > 0 && !replaceExisting;
   async function confirmCsv() {
     if (!csvPreview?.valid || needsReplacement) return;
     setBusy(true);
@@ -560,7 +561,7 @@ export function DeliveriesPanel({
       onRefresh(res.snapshot);
       setCsvPreview(null);
       setCsvText("");
-      setDefaultBatch(false);
+      setDefaultBatch(null);
       setReplaceExisting(false);
       notify(`Imported ${res.imported} delivery stops.`);
     } catch (err) {
@@ -756,6 +757,12 @@ export function DeliveriesPanel({
             </div>
             <small>Two walking loops at the demo bays below. Use Compare in Optimization, then choose Balanced.</small>
             <small>P01 (17.785096, 83.381066) &middot; P02 (17.781017, 83.380590)</small>
+            <div className="demo-file-links">
+              <button type="button" className="fleet-btn" disabled={busy || snapshot.dispatch.status !== "DRAFT"}
+                onClick={() => previewCsv(undefined, 8)}>Preview balanced CSV</button>
+              <a href="/demo/parkroute-balanced-8.csv" download>8 stops for 2 drivers</a>
+              <a href="/demo/parkroute-parking-3.csv" download>3 matching parking bays</a>
+            </div>
             {defaultBatch && missingDemoBays.length > 0 && (
               <p role="alert" className="fleet-error-text">
                 Check Parking before optimizing. Add or refresh these demo bays at the listed coordinates:{" "}
@@ -774,7 +781,7 @@ export function DeliveriesPanel({
                 Replace {snapshot.deliveries.length} existing stops instead of appending
               </label>
             )}
-            {needsReplacement && <small role="status">Check Replace above to switch this draft to the six demo stops. No orders change until you confirm.</small>}
+            {needsReplacement && <small role="status">Check Replace above to switch this draft to the {defaultBatch} demo stops. No orders change until you confirm.</small>}
             <label htmlFor="csv-upload">Upload CSV File</label>
             <input
               id="csv-upload"
@@ -785,7 +792,7 @@ export function DeliveriesPanel({
                 const file = e.target.files?.[0];
                 if (!file) return;
                 const txt = await file.text();
-                setDefaultBatch(false);
+                setDefaultBatch(null);
                 setReplaceExisting(false);
                 setCsvText(txt);
                 void previewCsv(txt);
@@ -800,7 +807,7 @@ export function DeliveriesPanel({
               rows={4}
               value={csvText}
               onChange={(e) => {
-                setDefaultBatch(false);
+                setDefaultBatch(null);
                 setCsvText(e.target.value);
                 setCsvPreview(null);
               }}
@@ -1000,6 +1007,53 @@ export function ParkingPanel({
 }) {
   const [editing, setEditing] = useState<(typeof snapshot.bays)[0] | null>(null);
 
+  const [parkingPreview, setParkingPreview] = useState<{
+    text: string;
+    rows: {id: string; name: string; latitude: number; longitude: number; capacity: number;
+      status: string; permitted: boolean; ttl_minutes: number}[];
+    existing: string[];
+  } | null>(null);
+  const [allowUpdates, setAllowUpdates] = useState(false);
+  const canImport = !busy && snapshot.dispatch.status === "DRAFT";
+
+  async function previewParking(file?: File) {
+    setBusy(true);
+    setParkingPreview(null);
+    setAllowUpdates(false);
+    try {
+      if (file && file.size > 800000) throw new Error("Choose a smaller parking CSV (up to 100 bays).");
+      const source = file ?? await fetch("/demo/parkroute-parking-3.csv");
+      if ("ok" in source && !source.ok) throw new Error("Could not load the parking sample.");
+      const text = await source.text();
+      const preview = await call("admin/fleet/bays/import", { csv_text: text });
+      setParkingPreview({ ...preview, text });
+    } catch (err) {
+      notify((err as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importParking() {
+    if (!parkingPreview || !canImport) return;
+    setBusy(true);
+    try {
+      const next = await call("admin/fleet/bays/import", {
+        csv_text: parkingPreview.text,
+        confirm: true,
+        update_ids: allowUpdates ? parkingPreview.existing : [],
+      });
+      onRefresh(next);
+      setEditing(null);
+      setParkingPreview(null);
+      notify("Imported " + parkingPreview.rows.length + " parking bays.");
+    } catch (err) {
+      notify((err as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveBay(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -1038,6 +1092,59 @@ export function ParkingPanel({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="fleet-card">
+        <h2>Parking CSV import</h2>
+        <div className="demo-file-links">
+          <button type="button" className="fleet-btn primary" disabled={!canImport}
+            onClick={() => previewParking()}>Preview 3 demo bays</button>
+          <a href="/demo/parkroute-parking-3.csv" download>Parking CSV template</a>
+          <a href="/demo/parkroute-balanced-8.csv" download>8 matching deliveries</a>
+        </div>
+        {snapshot.dispatch.status !== "DRAFT" ? (
+          <p>CSV import is available in draft. Use individual observations during a live route.</p>
+        ) : (
+          <div className="fleet-field">
+            <label htmlFor="parking-csv">Upload parking CSV</label>
+            <input id="parking-csv" type="file" accept=".csv,text/csv" disabled={busy}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void previewParking(file);
+              }} />
+            <small>Preview up to 100 bays. The fictional demo bays match the Balanced CSV in Deliveries.</small>
+          </div>
+        )}
+        {parkingPreview && (
+          <>
+            <div className="fleet-table-wrap">
+              <table className="fleet-table">
+                <thead><tr><th>Bay</th><th>Action</th><th>Coordinates</th><th>Capacity</th><th>Status</th><th>Permitted</th><th>Valid for</th></tr></thead>
+                <tbody>{parkingPreview.rows.map(bay => (
+                  <tr key={bay.id}>
+                    <td>{bay.id} &middot; {bay.name}</td>
+                    <td>{parkingPreview.existing.includes(bay.id) ? "Update" : "Add"}</td>
+                    <td>{bay.latitude}, {bay.longitude}</td>
+                    <td>{bay.capacity}</td><td>{bay.status}</td><td>{bay.permitted ? "Yes" : "No"}</td>
+                    <td>{bay.ttl_minutes} min</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            {parkingPreview.existing.length > 0 && (
+              <label className="fleet-check" style={{ whiteSpace: "normal" }}>
+                <input type="checkbox" disabled={busy} checked={allowUpdates}
+                  onChange={e => setAllowUpdates(e.target.checked)} />
+                Replace settings for {parkingPreview.existing.length} matching bays. Omitted fields reset to defaults.
+              </label>
+            )}
+            <div className="demo-file-links">
+              <button className="fleet-btn primary" type="button" onClick={importParking}
+                disabled={!canImport || (parkingPreview.existing.length > 0 && !allowUpdates)}>Confirm parking import</button>
+              <button className="fleet-btn" type="button" disabled={busy} onClick={() => setParkingPreview(null)}>Cancel</button>
+            </div>
+          </>
+        )}
+      </div>
       <div className="fleet-grid-equal">
         <div className="fleet-card">
           <h2>

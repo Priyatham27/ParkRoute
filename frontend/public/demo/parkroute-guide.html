@@ -15,7 +15,7 @@ a{color:#005f8c}nav{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}li{margin
 <section><header>ParkRoute &nbsp; / &nbsp; 01 &nbsp; Setup sheet</header>
 <h1>Rushikonda delivery rehearsal</h1>
 <p>One depot &middot; 3 drivers &middot; 5 fictional bays &middot; 15 stops &middot; 26 packages &middot; 49.5 kg</p>
-<nav><a href="parkroute-default.csv" download>Quick demo CSV (6 stops)</a><a href="#quick">Two-driver setup</a><a href="#stops">Stop data</a><a href="#practice">Manual rehearsal</a><a href="#reset">Reset checklist</a><a href="#jury">Judges' script</a></nav>
+<nav><a href="#balanced">Balanced demo (8 stops)</a><a href="parkroute-default.csv" download>Quick demo CSV (6 stops)</a><a href="#quick">Two-driver setup</a><a href="#stops">Stop data</a><a href="#practice">Manual rehearsal</a><a href="#reset">Reset checklist</a><a href="#jury">Judges' script</a></nav>
 <aside>Start in <b>Live Operations</b> with an empty draft. Skip <b>Load Demo Fleet</b> during manual entry. The built-in fleet has different vehicle limits. Use these fictional observations only for a controlled demonstration.</aside>
 <h2>1 &nbsp; Settings</h2>
 <p>Set <b>Rushikonda Central Depot</b> at <b>17.7812, 83.3759</b>. Choose <b>Balanced</b>, enter <b>40</b> rupees per completed stop and save settings.</p>
@@ -73,6 +73,15 @@ a{color:#005f8c}nav{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}li{margin
 <blockquote>That stop earned &#8377;40 in demonstration credits. The dispatcher can see the same change. A driver can report an occupied bay and request a revised plan. Our reservations coordinate our fleet. They cannot hold a public space against outside vehicles.</blockquote>
 <p><b>Close &middot; Show the simulation comparison if time permits.</b></p>
 <blockquote>We can compare strategies with the same simulated orders. The next step is a field pilot to measure parking search time, walking time and completed stops per hour in real operations.</blockquote>
+</section><section id="balanced"><header>ParkRoute &nbsp; / &nbsp; Balanced demo</header>
+<h1>Two drivers, three bays and eight deliveries</h1>
+<p>Use an empty draft with the depot at 17.7812, 83.3759. Give both drivers at least 10 kg payload, 10 kg carrying capacity, six packages per trip and an 850 m walking allowance.</p>
+<ol>
+<li>In Parking, choose <b>Preview 3 demo bays</b> or upload the <a href="parkroute-parking-3.csv" download>three-bay CSV</a>. Confirm the import. The fictional observations expire after 120 minutes.</li>
+<li>In Deliveries, choose <b>Preview balanced CSV</b> or upload the <a href="parkroute-balanced-8.csv" download>eight-stop CSV</a>. Confirm eight stops, 12 packages and 20 kg.</li>
+<li>In Optimization, select both drivers and run Balanced. Check that all eight stops have validated routes before confirming. At &#8377;40 per completed stop, four deliveries earn &#8377;160 per driver.</li>
+</ol>
+<p>P01 and P02 each serve two stops. P03 (17.777900, 83.367670) serves four. Check the actual assignment before pairing phones. Different modes can produce the same split on this sample.</p>
 </section><section id="quick"><header>ParkRoute &nbsp; / &nbsp; Quick demo &middot; 2 drivers</header>
 <h1>Six stops in two walking loops</h1>
 <aside>This is a separate short demo. Use only the <a href="parkroute-default.csv" download>six-stop CSV</a>. Skip Load Demo Fleet and the 12- and 15-stop files.</aside>

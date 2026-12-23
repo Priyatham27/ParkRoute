@@ -1,0 +1,4 @@
+id,name,latitude,longitude,capacity,permitted,opens,closes,max_minutes,status,ttl_minutes,is_fictional_demo,access
+P01,North Bay,17.785096,83.381066,2,true,0,24,45,AVAILABLE_REPORTED,120,true,Illustrative parking only
+P02,South Bay,17.781017,83.380590,2,true,0,24,45,AVAILABLE_REPORTED,120,true,Illustrative parking only
+P03,West Bay,17.777900,83.367670,2,true,0,24,45,AVAILABLE_REPORTED,120,true,Illustrative parking only

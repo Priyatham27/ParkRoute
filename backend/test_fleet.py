@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -289,6 +290,33 @@ def test_pairing_lockout_revocation_and_public_demo_auth(fleet_app, monkeypatch)
     # Admin revokes session
     admin.post(f"/api/admin/fleet/drivers/{d0}/revoke")
     assert c0.get("/api/driver/live/me").status_code == 401
+
+
+def test_parking_csv_preview_atomic_validation_and_updates(fleet_app):
+    _, _, admin, engine = fleet_app
+    url = "/api/admin/fleet/bays/import"
+    csv = (Path(__file__).parents[1] / "frontend/public/demo/parkroute-parking-3.csv").read_text()
+    preview = admin.post(url, json={"csv_text": "\ufeff" + csv}).json()
+    assert [b["id"] for b in preview["rows"]] == ["P01", "P02", "P03"]
+    assert preview["existing"] == []
+    for bad in [csv.replace("P03", "P01"), csv.replace("17.777900", "999"),
+                csv.replace("0,24,45", "12,10,45"), csv + '"bad', csv.replace("capacity", "id")]:
+        error = admin.post(url, json={"csv_text": bad, "confirm": True})
+        assert error.status_code == 422, error.text
+    assert not admin.get("/api/admin/fleet").json()["bays"]
+    result = admin.post(url, json={"csv_text": csv, "confirm": True})
+    assert result.status_code == 200, result.text
+    assert len(result.json()["bays"]) == 3
+    one = "\n".join(csv.splitlines()[:2]).replace("North Bay", '"North, updated"')
+    assert admin.post(url, json={"csv_text": one, "confirm": True}).status_code == 409
+    assert admin.post(url, json={"csv_text": one}).json()["existing"] == ["P01"]
+    update = {"csv_text": one, "confirm": True, "update_ids": ["P01"]}
+    bays = admin.post(url, json=update).json()["bays"]
+    assert len(bays) == 3 and any(b["name"] == "North, updated" for b in bays)
+    with engine.begin() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM parking_observations")) == 4
+        conn.execute(text("UPDATE fleet_dispatches SET status='ACTIVE'"))
+    assert admin.post(url, json=update).status_code == 409
 
 
 def test_csv_import_validation_and_demo_overwrite_protection(fleet_app):
