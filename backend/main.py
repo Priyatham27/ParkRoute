@@ -1,5 +1,7 @@
 from .research import install_research
 from .live_dispatch import install_live
+import secrets
+from .fleet_schemas import DemoResetRequest
 from .fleet_service import install_fleet
 from .fleet_sim import install_fleet_sim
 from .engine import *
@@ -18,6 +20,8 @@ from .operations import (
     db,
     restore,
     save,
+    save_in_transaction,
+    bearer,
     initialize,
     authorize,
     install,
@@ -650,7 +654,26 @@ install(app, lock, lambda: state, publish)
 
 install_live(app)
 
-install_fleet(app)
+fleet = install_fleet(app)
+
+
+@app.post("/api/admin/fleet/demo/reset")
+def reset_demo_workspace(body: DemoResetRequest, request: Request):
+    global state
+    # The ordinary admin middleware intentionally allows public demo requests.
+    if not secrets.compare_digest(bearer(request).encode(), ADMIN.encode()):
+        raise HTTPException(403, "A valid presenter key is required.")
+    with lock, fleet.lock:
+        fresh = initialize(init(Config()))
+        fresh["state_version"] = state["state_version"] + 1
+        fresh["history"] = state["history"]
+        result = fleet.complete_dispatch(
+            reset_id=body.dispatch_id,
+            save_simulation=lambda conn: save_in_transaction(conn, fresh),
+        )
+        state = fresh
+        return result
+
 
 install_fleet_sim(app)
 

@@ -1165,3 +1165,65 @@ def test_demo_replacement_advances_poll_version(monkeypatch, tmp_path):
         assert fresh["dispatch"]["status"] == "DRAFT"
     finally:
         engine.dispose()
+
+
+def test_presenter_reset_archives_and_allows_reuse(monkeypatch, tmp_path):
+    from . import main
+    from .fleet_db import DemoArchive, EarningsEntry
+    from sqlalchemy import text
+
+    app, svc, admin, engine = _make_app(monkeypatch, tmp_path)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE dispatch_snapshots (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"))
+        monkeypatch.setattr(main, "fleet", svc)
+        monkeypatch.setattr(main, "state", dict(main.state, now=500, playing=True))
+        url = "/api/admin/fleet/demo/reset"
+        app.post(url)(main.reset_demo_workspace)
+        snap = _small_fleet(admin, monkeypatch)
+        first = min(snap["reservations"], key=lambda r: r["reserved_start"])
+        did = first["driver_id"]
+        phone, _ = _pair(app, admin, did)
+        other = next(d["id"] for d in snap["drivers"] if d["id"] != did)
+        old = admin.post(f"/api/admin/fleet/drivers/{other}/pair").json()
+        for step in ("start", "route", "navigate", "arrive", "park", "packages", "walk", "customer"):
+            _cmd(phone, step, first["bay_id"] if step in ("navigate", "arrive", "park") else "")
+        _cmd(phone, "complete", phone.get("/api/driver/live/me").json()["current"])
+        before = svc.get_admin_snapshot()
+        assert before["earnings"]["total_earned_paise"] == 4000
+        body = {"dispatch_id": before["dispatch"]["id"], "confirmation": "RESET"}
+        monkeypatch.setenv("PARKROUTE_PUBLIC_DEMO", "true")
+        assert TestClient(app).post(url, json=body).status_code == 403
+        assert admin.post(url, json=dict(body, confirmation="no")).status_code == 422
+        assert admin.post(url, json=dict(body, dispatch_id="obsolete")).status_code == 409
+        with monkeypatch.context() as m:
+            def fail(*args):
+                raise RuntimeError("injected failure")
+            m.setattr(main, "save_in_transaction", fail)
+            with pytest.raises(RuntimeError, match="injected failure"):
+                admin.post(url, json=body)
+        assert main.state["playing"] and phone.get("/api/driver/live/me").is_success
+        assert svc.get_admin_snapshot()["drivers"] != []
+        result = admin.post(url, json=body)
+        assert result.is_success, result.text
+        fresh = result.json()
+        assert fresh["dispatch"]["status"] == "DRAFT" and fresh["state_version"] > before["state_version"]
+        assert all(not fresh[key] for key in ("drivers", "bays", "events", "deliveries", "reservations", "visits"))
+        assert not any(fresh["kpis"].values()) and fresh["earnings"]["daily_earned_paise"] == 0
+        assert not main.state["playing"] and main.state["now"] == 0
+        assert phone.get("/api/driver/live/me").status_code == 401
+        assert not phone.post("/api/driver/live/pair", json={"token": old["token"]}).is_success
+        assert admin.post(url, json=body).status_code == 409
+        with svc.SessionFactory() as session:
+            assert session.query(EarningsEntry).one().amount_paise == 4000
+            assert session.get(DemoArchive, body["dispatch_id"]) is not None
+        for d in DEMO_DRIVERS[:2]:
+            added = admin.post("/api/admin/fleet/drivers", json=d)
+            assert added.is_success, added.text
+        assert len(added.json()["drivers"]) == 2
+        assert added.json()["earnings"]["daily_earned_paise"] == 0
+        assert admin.post(url, json=dict(body, dispatch_id=fresh["dispatch"]["id"])).is_success
+        loaded = admin.post("/api/admin/fleet/demo/load", json={"confirm_replace": True})
+        assert loaded.is_success and len(loaded.json()["drivers"]) == 2
+    finally:
+        engine.dispose()

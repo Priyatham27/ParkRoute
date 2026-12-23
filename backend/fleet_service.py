@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import live_dispatch as legacy_live
@@ -21,6 +21,7 @@ from .fleet_db import (
     DEFAULT_EARNING_RATE_PAISE,
     IST,
     ActivityEvent,
+    DemoArchive,
     DeliveryOrder,
     DriverRequestLog,
     DriverSession,
@@ -317,7 +318,7 @@ class FleetService:
                 if since == dispatch.state_version:
                     return {"state_version": since}
                 settings = session.get(FleetSettings, 1)
-                drivers = session.scalars(select(FleetDriver).order_by(FleetDriver.id)).all()
+                drivers = session.scalars(select(FleetDriver).where(FleetDriver.operational_status != "ARCHIVED").order_by(FleetDriver.id)).all()
                 vehicles = {
                     v.id: v for v in session.scalars(select(FleetVehicle)).all()
                 }
@@ -365,7 +366,10 @@ class FleetService:
                 ).all()
                 today_ist = ist_date_str(now)
                 daily_earnings = session.scalars(
-                    select(EarningsEntry).where(EarningsEntry.ist_date == today_ist)
+                    select(EarningsEntry).where(
+                        EarningsEntry.ist_date == today_ist,
+                        EarningsEntry.created_at >= select(func.coalesce(func.max(DemoArchive.reset_at), 0)).scalar_subquery(),
+                    )
                 ).all()
                 events = session.scalars(
                     select(ActivityEvent)
@@ -800,11 +804,12 @@ class FleetService:
         with self.lock:
             with self.SessionFactory() as session:
                 with session.begin():
-                    if session.get(FleetDriver, body.id) is not None:
+                    previous = session.get(FleetDriver, body.id)
+                    if previous is not None and previous.operational_status != "ARCHIVED":
                         raise HTTPException(409, f"Driver ID '{body.id}' already exists.")
                     if session.get(FleetVehicle, body.vehicle_id) is not None:
                         raise HTTPException(409, f"Vehicle ID '{body.vehicle_id}' is already registered.")
-                    total_drivers = session.query(FleetDriver).count()
+                    total_drivers = session.query(FleetDriver).filter(FleetDriver.operational_status != "ARCHIVED").count()
                     if total_drivers >= MAX_ACTIVE_DRIVERS:
                         raise HTTPException(
                             422,
@@ -819,7 +824,9 @@ class FleetService:
                             updated_at=now,
                         )
                     )
-                    session.add(
+                    session.flush()
+                    placeholder = previous.vehicle_id if previous else None
+                    session.merge(
                         FleetDriver(
                             id=body.id,
                             name=body.name,
@@ -834,6 +841,9 @@ class FleetService:
                             updated_at=now,
                         )
                     )
+                    if placeholder:
+                        session.flush()
+                        session.execute(delete(FleetVehicle).where(FleetVehicle.id == placeholder))
                     dispatch = self._get_or_create_current_dispatch(session)
                     self._log_event(
                         session,
@@ -851,7 +861,7 @@ class FleetService:
             with self.SessionFactory() as session:
                 with session.begin():
                     drv = session.get(FleetDriver, driver_id)
-                    if drv is None:
+                    if drv is None or drv.operational_status == "ARCHIVED":
                         raise HTTPException(404, f"Unknown driver '{driver_id}'.")
                     veh = session.get(FleetVehicle, drv.vehicle_id)
                     if body.name is not None:
@@ -1052,7 +1062,7 @@ class FleetService:
             with self.SessionFactory() as session:
                 with session.begin():
                     drv = session.get(FleetDriver, driver_id)
-                    if drv is None:
+                    if drv is None or drv.operational_status == "ARCHIVED":
                         raise HTTPException(404, f"Unknown driver '{driver_id}'.")
                     dispatch = self._get_or_create_current_dispatch(session)
                     active_orders = session.scalars(
@@ -1098,7 +1108,7 @@ class FleetService:
             with self.SessionFactory() as session:
                 with session.begin():
                     drv = session.get(FleetDriver, driver_id)
-                    if drv is None:
+                    if drv is None or drv.operational_status == "ARCHIVED":
                         raise HTTPException(404, f"Unknown driver '{driver_id}'.")
                     dispatch = self._get_or_create_current_dispatch(session)
                     if dispatch.status not in ("CONFIRMED", "ACTIVE"):
@@ -1531,7 +1541,7 @@ class FleetService:
         self, session, dispatch: FleetDispatch, driver_ids: list[str] | None, now: float
     ) -> dict[str, Any]:
         settings = session.get(FleetSettings, 1)
-        all_drivers = session.scalars(select(FleetDriver).order_by(FleetDriver.id)).all()
+        all_drivers = session.scalars(select(FleetDriver).where(FleetDriver.operational_status != "ARCHIVED").order_by(FleetDriver.id)).all()
         vehs = {v.id: v for v in session.scalars(select(FleetVehicle)).all()}
         selected = [
             d
@@ -1976,7 +1986,7 @@ class FleetService:
                 if dispatch.status not in ("CONFIRMED", "ACTIVE"):
                     raise HTTPException(409, "Confirm a fleet allocation before replanning.")
                 settings = session.get(FleetSettings, 1)
-                all_drivers = session.scalars(select(FleetDriver).order_by(FleetDriver.id)).all()
+                all_drivers = session.scalars(select(FleetDriver).where(FleetDriver.operational_status != "ARCHIVED").order_by(FleetDriver.id)).all()
                 vehs = {v.id: v for v in session.scalars(select(FleetVehicle)).all()}
                 shifts = {
                     sh.driver_id: sh
@@ -2707,6 +2717,12 @@ class FleetService:
                         if drv is None:
                             drv = FleetDriver(id=d["id"], vehicle_id=d["vehicle_id"], created_at=now)
                             session.add(drv)
+                        elif drv.operational_status == "ARCHIVED":
+                            placeholder = drv.vehicle_id
+                            session.flush()
+                            drv.vehicle_id = d["vehicle_id"]
+                            session.flush()
+                            session.execute(delete(FleetVehicle).where(FleetVehicle.id == placeholder))
                         drv.name = d["name"]
                         drv.carry_kg = d["carry_kg"]
                         drv.max_packages = d["max_packages"]
@@ -2756,13 +2772,51 @@ class FleetService:
                     self._bump_state(session, dispatch)
         return self.get_admin_snapshot()
 
-    def complete_dispatch(self) -> dict[str, Any]:
+    def _archive_registry(self, session, dispatch, now):
+        # Keep the original driver keys referenced by historical shifts and earnings.
+        # A reserved vehicle namespace frees real plates for any new driver.
+        drivers = session.scalars(select(FleetDriver).where(FleetDriver.operational_status != "ARCHIVED")).all()
+        def record(row):
+            return {col.name: getattr(row, col.name) for col in row.__table__.columns}
+
+        registry = {
+            "drivers": [record(d) for d in drivers],
+            "vehicles": [record(session.get(FleetVehicle, d.vehicle_id)) for d in drivers],
+            "bays": [record(b) for b in session.scalars(select(ParkingBay))],
+            "observations": [record(o) for o in session.scalars(select(ParkingObservation))],
+            "settings": record(session.get(FleetSettings, 1)),
+        }
+        session.add(DemoArchive(dispatch_id=dispatch.id, reset_at=now, registry_json=json.dumps(registry)))
+        session.execute(delete(ParkingObservation))
+        session.execute(delete(ParkingBay))
+        for model in (DriverSession, PairingInvitation):
+            session.execute(update(model).where(model.revoked_at.is_(None)).values(revoked_at=now))
+        for driver in drivers:
+            placeholder = ":" + uuid4().hex[:31]
+            session.add(FleetVehicle(id=placeholder, vehicle_type="Archived"))
+            session.flush()
+            driver.vehicle_id = placeholder
+            driver.available = False
+            driver.operational_status = "ARCHIVED"
+            driver.updated_at = now
+        session.flush()
+        session.execute(delete(FleetVehicle).where(~FleetVehicle.id.startswith(":")))
+        session.execute(delete(FleetSettings).where(FleetSettings.id == 1))
+        session.add(FleetSettings(id=1, updated_at=now))
+        session.flush()
+
+    def complete_dispatch(self, *, reset_id=None, save_simulation=None) -> dict[str, Any]:
         now = time.time()
         with self.lock:
             with self.SessionFactory() as session:
                 with session.begin():
                     dispatch = self._get_or_create_current_dispatch(session)
-                    dispatch.status = "COMPLETED"
+                    if reset_id is not None:
+                        if dispatch.id != reset_id:
+                            raise HTTPException(409, "Dispatch changed. Review the current workspace and try again.")
+                        self._archive_registry(session, dispatch, now)
+                        save_simulation(session.connection())
+                    dispatch.status = "CANCELLED" if reset_id else "COMPLETED"
                     dispatch.completed_at = now
                     for sh in session.scalars(
                         select(DriverShift).where(DriverShift.dispatch_id == dispatch.id)
@@ -2787,13 +2841,8 @@ class FleetService:
                         )
                     ).all():
                         s_row.revoked_at = now
-                    self._log_event(session, dispatch.id, "Fleet dispatch completed")
+                    self._log_event(session, dispatch.id, "Demo workspace reset" if reset_id else "Fleet dispatch completed")
                     self._bump_state(session, dispatch)
-                    # Clear volatile caches for completed dispatch
-                    for k in [k for k in self.volatile_locations if k[0] == dispatch.id]:
-                        self.volatile_locations.pop(k, None)
-                    for k in [k for k in self.volatile_polylines if k[0] == dispatch.id]:
-                        self.volatile_polylines.pop(k, None)
                     # Prepare fresh draft for next run while preserving historical earnings in DB
                     settings = session.get(FleetSettings, 1)
                     session.add(
@@ -2811,6 +2860,15 @@ class FleetService:
                             created_at=now,
                         )
                     )
+            # Invalidate access only after a successful database commit.
+            for cache in (self.volatile_locations, self.volatile_polylines, self.last_replan_time):
+                for key in list(cache):
+                    if reset_id or key[0] == dispatch.id:
+                        cache.pop(key, None)
+            if reset_id:
+                self.pending_previews.clear()
+                self.handoff_proposals.clear()
+                self.opt_cooldown_cache.clear()
         return self.get_admin_snapshot()
 
     # ------------------------------------------------------------------

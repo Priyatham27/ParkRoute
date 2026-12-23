@@ -523,6 +523,16 @@ export default function FleetDashboard() {
 
           {(nav === "activity" || nav === "settings") && (
             <ActivitySettingsPanel
+              key={snapshot.dispatch.id}
+              onReset={(next) => {
+                accept(next);
+                setSelectedDriver("");
+                setPairModal(null);
+                setPickTarget(null);
+                setPickedPoint(null);
+                setNav("overview");
+                notify("Demo reset. Start with a new fleet or load the demo.");
+              }}
               snapshot={snapshot}
               mode={nav}
               onRefresh={accept}

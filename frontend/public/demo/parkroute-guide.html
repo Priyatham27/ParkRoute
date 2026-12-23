@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParkRoute | Rehearsal and jury guide</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.48 system-ui;color:#142944;background:#eef3f7;margin:0}main{max-width:1050px;margin:auto}
+section{background:white;margin:20px 0;padding:clamp(14px,4vw,42px);border-radius:18px}
+header{color:#006b63;font-size:.79em;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+h1,h2{line-height:1.18;margin:.4em 0}h1{font-size:clamp(26px,5vw,42px);letter-spacing:-.035em}h2{font-size:1.25em;margin-top:1.35em}p{margin:.6em 0}
+.scroll{overflow:auto}table{width:100%;font-size:.86em;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:7px;text-align:left}th{background:#163353;color:white}tr:nth-child(even){background:#eff5f8}td:first-child{font-weight:700;color:#00685e}
+aside,blockquote{margin:1em 0;padding:14px 18px;border-left:4px solid #048776;background:#e7f7f4}
+a{color:#005f8c}nav{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}li{margin:9px 0}ol{padding-left:24px}
+@page{size:A4 landscape;margin:11mm}
+@media print{body{background:white;font-size:10pt}section{break-after:page;padding:0;margin:0}section:last-child{break-after:auto}nav{display:none}main{max-width:none}.scroll{overflow:visible}th,td{padding:4px}th{color:#163353;border-bottom:1px solid}h1{font-size:22pt}h2{margin-top:.9em}li{margin:6px 0}}
+</style><main>
+<section><header>ParkRoute &nbsp; / &nbsp; 01 &nbsp; Setup sheet</header>
+<h1>Rushikonda delivery rehearsal</h1>
+<p>One depot &middot; 3 drivers &middot; 5 fictional bays &middot; 15 stops &middot; 26 packages &middot; 49.5 kg</p>
+<nav><a href="#stops">Stop data</a><a href="#practice">Manual rehearsal</a><a href="#reset">Reset checklist</a><a href="#jury">Judges' script</a></nav>
+<aside>Start in <b>Live Operations</b> with an empty draft. Skip <b>Load Demo Fleet</b> during manual entry. The built-in fleet has different vehicle limits. Use these fictional observations only for a controlled demonstration.</aside>
+<h2>1 &nbsp; Settings</h2>
+<p>Set <b>Rushikonda Central Depot</b> at <b>17.7812, 83.3759</b>. Choose <b>Balanced</b>, enter <b>40</b> rupees per completed stop and save settings.</p>
+<h2>2 &nbsp; Drivers</h2>
+<p>For each driver, set payload <b>20 kg</b>, carrying limit <b>10 kg</b>, maximum <b>5 packages</b> and maximum round-trip walking distance <b>850 m</b>. Keep all available and give each a distinct colour. Click <b>Add Driver</b> after each entry.</p>
+<div class="scroll"><table><thead><tr><th>Driver</th><th>Name</th><th>Vehicle</th><th>Vehicle type</th></tr></thead><tbody><tr><td>DR01</td><td>Ravi</td><td>AP31AB1234</td><td>Electric Cargo Van</td></tr><tr><td>DR02</td><td>Arjun</td><td>AP31CD5678</td><td>Electric Cargo Van</td></tr><tr><td>DR03</td><td>Kiran</td><td>AP31EF9012</td><td>Compact Delivery Van</td></tr></tbody></table></div>
+<p>Payload limits the vehicle's load. The carrying limits apply to each walking trip. Two vans can take only 40 kg, so all three are needed to serve the entire batch.</p>
+<h2>3 &nbsp; Parking</h2>
+<p>Select <b>AVAILABLE_REPORTED</b>, opening hour <b>0</b>, closing hour <b>24</b>, freshness <b>120 minutes</b>. Enter capacity using the Lanes column. Use the illustrative unloading permission only for this rehearsal. In Access Notes enter &ldquo;Fictional demo bay&rdquo;. Click <b>Save Observation</b> after each row.</p>
+<div class="scroll"><table><thead><tr><th>Bay</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Lanes</th><th>Stay (min)</th><th>Search (s)</th><th>Risk (s)</th></tr></thead><tbody><tr><td>P01</td><td>Beach Road Bay North</td><td>17.7834</td><td>83.3786</td><td>2</td><td>45</td><td>25</td><td>20</td></tr><tr><td>P02</td><td>IT Hill Park Curb</td><td>17.7862</td><td>83.3742</td><td>1</td><td>40</td><td>35</td><td>45</td></tr><tr><td>P03</td><td>Sagar Nagar Junction Bay</td><td>17.7776</td><td>83.3723</td><td>2</td><td>50</td><td>20</td><td>15</td></tr><tr><td>P04</td><td>Rushikonda Market Layby</td><td>17.7798</td><td>83.3800</td><td>1</td><td>35</td><td>50</td><td>75</td></tr><tr><td>P05</td><td>Campus Avenue Pocket</td><td>17.7849</td><td>83.3813</td><td>1</td><td>45</td><td>30</td><td>30</td></tr></tbody></table></div>
+</section>
+<section id="stops"><header>ParkRoute &nbsp; / &nbsp; 02 &nbsp; Deliveries</header>
+<h1>Enter the delivery batch</h1>
+<p><b>Manual route</b> &nbsp; Enter all 15 rows using <b>Add Delivery Stop</b>. Qty means packages. Sec means service time in seconds. Leave deadlines blank. Priority 5 is urgent.</p>
+<p><b>Mixed route</b> &nbsp; Type D01, D02 and D03. Upload the remaining 12. Leave <b>Replace existing stops</b> unchecked. Validate the preview, then confirm import.</p>
+<p><b>Fast route</b> &nbsp; From zero stops, upload the full CSV. Use only one import path.</p>
+<nav><a href="parkroute-15.csv" download>Download all 15</a><a href="parkroute-remaining-12.csv" download>Download D04&ndash;D15 only</a></nav>
+<div class="scroll"><table><thead><tr><th>ID</th><th>Building</th><th>Latitude</th><th>Longitude</th><th>Qty</th><th>kg</th><th>Sec</th><th>Priority</th><th>Instructions</th></tr></thead><tbody><tr><td>D01</td><td>Wave Crest Apt 101</td><td>17.7839</td><td>83.3791</td><td>2</td><td>3.5</td><td>75</td><td>3</td><td>Lobby reception desk</td></tr><tr><td>D02</td><td>Bayview Suites</td><td>17.7831</td><td>83.3781</td><td>1</td><td>2.0</td><td>60</td><td>2</td><td>Gate security pass</td></tr><tr><td>D03</td><td>Sea Breeze Villa</td><td>17.7842</td><td>83.3779</td><td>2</td><td>4.2</td><td>90</td><td>1</td><td>Call on arrival</td></tr><tr><td>D04</td><td>Tech Park Block A</td><td>17.7866</td><td>83.3747</td><td>3</td><td>6.0</td><td>110</td><td>4</td><td>Loading dock B</td></tr><tr><td>D05</td><td>Tech Park Block C</td><td>17.7859</td><td>83.3736</td><td>1</td><td>1.8</td><td>65</td><td>2</td><td>Ground floor mailroom</td></tr><tr><td>D06</td><td>Hilltop Residency</td><td>17.787</td><td>83.374</td><td>2</td><td>3.4</td><td>80</td><td>1</td><td>Lift tower 2</td></tr><tr><td>D07</td><td>Sagar Arcade</td><td>17.778</td><td>83.3727</td><td>2</td><td>4.0</td><td>85</td><td>3</td><td>Shop 14 ground floor</td></tr><tr><td>D08</td><td>Coastal Pharmacy</td><td>17.7772</td><td>83.3719</td><td>1</td><td>1.5</td><td>55</td><td>5</td><td>Medical parcel priority</td></tr><tr><td>D09</td><td>Palm Grove Homes</td><td>17.7779</td><td>83.3714</td><td>2</td><td>3.8</td><td>95</td><td>2</td><td>North gate</td></tr><tr><td>D10</td><td>Market Square 4</td><td>17.7802</td><td>83.3804</td><td>2</td><td>4.5</td><td>90</td><td>2</td><td>Rear entrance</td></tr><tr><td>D11</td><td>Harbour Cafe Supply</td><td>17.7795</td><td>83.3795</td><td>1</td><td>2.4</td><td>70</td><td>3</td><td>Kitchen counter</td></tr><tr><td>D12</td><td>East Coast Mart</td><td>17.7804</td><td>83.3793</td><td>2</td><td>3.1</td><td>80</td><td>1</td><td>Service counter</td></tr><tr><td>D13</td><td>Campus Hostel East</td><td>17.7852</td><td>83.3817</td><td>2</td><td>3.0</td><td>75</td><td>2</td><td>Warden office</td></tr><tr><td>D14</td><td>Faculty Quarters 7</td><td>17.7845</td><td>83.3807</td><td>1</td><td>2.2</td><td>60</td><td>1</td><td>Porch dropoff</td></tr><tr><td>D15</td><td>Library Annex</td><td>17.7854</td><td>83.3809</td><td>2</td><td>4.1</td><td>85</td><td>3</td><td>Parcel room</td></tr></tbody></table></div>
+<aside>Check the total after import. The short CSV adds 12 stops, 21 packages and 39.8 kg. With D01&ndash;D03 included, expect <b>15 stops, 26 packages and 49.5 kg</b>.</aside>
+</section>
+<section id="practice"><header>ParkRoute &nbsp; / &nbsp; 03 &nbsp; Manual rehearsal &middot; 30&ndash;45 min</header>
+<h1>Run one dispatch from start to finish</h1>
+<ol>
+<li><b>Prepare.</b> Use the first two sheets. Verify the depot, five bay markers and 15 stops. Zoom into groups to see individual pins. Check that no bay report has expired.</li>
+<li><b>Optimize.</b> Select all three drivers. Click <b>Compare Efficiency vs Balanced vs Fairness</b>. Inspect coverage, time, earnings gap, route status and warnings. If you see a fallback, explain that the validated Efficiency route was reused. Confirm Balanced within two minutes if feasible. Refresh stale previews. If routing is unavailable, check Google Routes configuration and use Simulation for the walkthrough.</li>
+<li><b>Pair.</b> In Drivers, click Pair Phone for each assigned driver. Scan each private QR on a separate device or open <a href="https://park-route.vercel.app/driver/live">/driver/live</a> on the same deployment and enter its six-digit code. Check each driver's name. A judge QR opens the dashboard, not a driver's session.</li>
+<li><b>Drive and park.</b> On each phone tap Start Shift, Start Route and Start Navigation. Follow the parking calendar. Only while safely stopped, tap &ldquo;I'm safely stopped at the bay&rdquo; and Confirm Parking. If a lane is busy or reserved, wait or report the conflict. Never interact with the phone while driving.</li>
+<li><b>Deliver.</b> Choose View Packages, Start Walking, I'm at the customer and Confirm Delivery. Check that one completed stop adds &#8377;40 on both screens even for multiple packages. Continue with Next Delivery or Return to Vehicle, then I'm back at the vehicle. Repeat for each visit. End each shift when all assigned work is resolved.</li>
+<li><b>Reconcile.</b> If all 15 succeed, expect &#8377;600 combined, zero pending and no active parking occupancy. Review Earnings, Analytics and Activity. Use Settings &rarr; Complete Fleet Dispatch to archive the run and retain the roster.</li>
+<li><b>Challenge run.</b> Use a separate rehearsal for disruptions. Report an occupied bay before parking and inspect the revised assignment. For a dropout, mark a driver unavailable, recover interrupted parcels, review exact recipients and verify physical transfer before confirming handoff. Two remaining 20 kg vehicles cannot carry all 49.5 kg at the start. Complete stops first or expect partial handoff.</li>
+<li><b>Research.</b> Switch to Simulation &rarr; Live Simulation. Load reservation conflict, delay a vehicle, block and restore a bay. In Research Lab run M1&ndash;M4 and compare the three fleet strategies separately. Switch to Historical Research, load the evaluation and inspect one route. Historical estimates are separate from live dispatch.</li>
+</ol>
+</section>
+<section id="reset"><header>ParkRoute &nbsp; / &nbsp; 04 &nbsp; Between runs</header>
+<h1>Reset before the judges arrive</h1>
+<aside><b>This affects everyone on the same backend.</b> Only reset a demonstration workspace. Coordinate with the other presenters. Do this before sharing your screen.</aside>
+<ol>
+<li>Save any screenshots and results you want. End active practice shifts where possible. Confirm nobody else is using the workspace.</li>
+<li>Open <b>Live Operations &rarr; Settings &rarr; Demo controls &rarr; Reset Demo Workspace</b>. The separate Complete Fleet Dispatch action keeps drivers and parking bays.</li>
+<li>Enter the presenter's backend admin key privately. Type <b>RESET</b> in the confirmation box and select <b>Archive and reset</b> once. Do not use a Google API key or a driver pairing code.</li>
+<li>Check the Overview. Expect a fresh draft, zero drivers, zero bays, zero stops, zero current earnings and no active sessions or events. Refresh once to verify persistence. The depot, Balanced default and &#8377;40 rate are restored. Simulation returns to its paused starting scenario. Past fleet earnings stay archived.</li>
+<li>Close old pairing tabs and have drivers open fresh links when invited. Use new pairing codes. Keep the CSV files downloaded locally. Do not load sample data if you want an empty opening screen.</li>
+</ol>
+<h2>Presenter setup</h2><p>Use the backend's <b>PARKROUTE_ADMIN_KEY</b>. Set it privately on Railway before the rehearsal if you do not already have one. Locally the backend generates <b>.env.admin</b> in its working directory when no admin key is configured. Keep this key off the projector and out of CSV files.</p>
+</section>
+<section id="jury"><header>ParkRoute &nbsp; / &nbsp; 05 &nbsp; Judges' script &middot; 7&ndash;10 min</header>
+<h1>Show the decision behind each delivery</h1>
+<p><b>Opening &middot; Show the empty dashboard.</b></p>
+<blockquote>Imagine a driver who reaches the right street but spends ten minutes looking for a place to park. ParkRoute plans where to stop, which parcels to carry together and how to share the available parking across a fleet.</blockquote>
+<p><b>Setup &middot; Show the depot and one vehicle.</b> For a from-zero presentation, have a teammate enter the other drivers and five bays on the same dashboard in sequence while you explain the constraints. For a shorter slot, use Load Demo Fleet instead and skip manual import. That preset uses different vehicle limits.</p>
+<blockquote>Vehicle payload and walking capacity are different. Our driver can load 20 kg in this rehearsal but can carry only 10 kg on one walking trip. Each bay has a limited number of spaces. These bays are fictional, and the app relies on reported availability.</blockquote>
+<p><b>Allocation &middot; Import the 15 stops, or demonstrate three and append 12.</b> Compare strategies. Point to the actual numbers on screen.</p>
+<blockquote>Efficiency gives us a reference time. Balanced allows up to 10% more operational time and Fairness up to 25% to reduce the projected earnings gap. We measure equality with Jain's index. If no qualifying alternative is found, the comparison can reuse the validated baseline.</blockquote>
+<p><b>Live proof &middot; Confirm a feasible plan. Pair one or two phones, show a driver's next bay, then complete one simulated delivery.</b></p>
+<blockquote>That stop earned &#8377;40 in demonstration credits. The dispatcher can see the same change. A driver can report an occupied bay and request a revised plan. Our reservations coordinate our fleet. They cannot hold a public space against outside vehicles.</blockquote>
+<p><b>Close &middot; Show the simulation comparison if time permits.</b></p>
+<blockquote>We can compare strategies with the same simulated orders. The next step is a field pilot to measure parking search time, walking time and completed stops per hour in real operations.</blockquote>
+</section></main></html>

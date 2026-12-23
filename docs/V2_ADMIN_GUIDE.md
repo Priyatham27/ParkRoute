@@ -25,3 +25,12 @@
    - Proposals expire within two minutes. If the plan expires or changes, review it again and reconcile the physical parcels before confirming. A failed confirmation leaves the original assignments and earnings intact.
 8. **Earnings & Analytics (`Earnings`, `Analytics`)**: Review fleet-wide demonstration earnings, remaining opportunity, fairness gaps, Jain's index, and the append-only IST transaction ledger.
 9. **Complete Dispatch (`Settings`)**: Click **Complete Fleet Dispatch** when the shift finishes to archive outcomes and open a fresh draft.
+
+## Rehearsal and presenter reset
+
+Use the [manual entry sheet and two walkthroughs](../frontend/public/demo/parkroute-guide.html). From **Deliveries** choose the [15-stop CSV](../frontend/public/demo/parkroute-15.csv) for an empty draft, or enter D01 to D03 first and append the [remaining 12](../frontend/public/demo/parkroute-remaining-12.csv). The dashboard appends by default. Only select replacement to discard the draft orders.
+
+- **Complete Fleet Dispatch** starts another round with the registered fleet and bays.
+- **Reset Demo Workspace** in **Settings** affects everyone connected to this backend. It archives the current dispatch and registry, revokes fleet sessions and outstanding invitations, restores the default depot, rate and strategy, and restarts Simulation at time zero. Archived earnings remain in the database. Visible daily totals start at the latest reset.
+- Set `PARKROUTE_ADMIN_KEY` privately on the backend. If the local field launcher uses the generated key, it is in `.tools/field-preview/.env.admin`. Enter it off-screen and type `RESET`. Never put the key in a public frontend variable or a dataset.
+- Confirm the dashboard shows an empty draft before presenting. Closed browser tabs and old invitations cannot be used to resume the old shift. Pair each driver again after allocating the new batch.

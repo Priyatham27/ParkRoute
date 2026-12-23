@@ -117,14 +117,14 @@ export const isFieldPreview = () =>
   api === "/api/";
 export class SignInRequired extends Error {}
 
-export async function call(path: string, body?: unknown, method = "POST") {
+export async function call(path: string, body?: unknown, method = "POST", presenterKey?: string) {
   const res = await fetch(api + path, {
     method: body === undefined ? "GET" : method,
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       ...(isFieldPreview() ? { "X-ParkRoute-Preview": "dispatch" } : {}),
-      Authorization: "Bearer " + (sessionStorage.getItem("dispatcher") || ""),
+      Authorization: "Bearer " + (presenterKey ?? sessionStorage.getItem("dispatcher") ?? ""),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

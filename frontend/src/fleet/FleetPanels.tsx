@@ -424,6 +424,7 @@ export function DeliveriesPanel({
   const [statusFilter, setStatusFilter] = useState("");
   const [fieldErr, setFieldErr] = useState<{ field: string; message: string } | null>(null);
 
+  const [replaceExisting, setReplaceExisting] = useState(false);
   const [csvText, setCsvText] = useState("");
   const [csvPreview, setCsvPreview] = useState<{
     valid: boolean;
@@ -534,11 +535,12 @@ export function DeliveriesPanel({
       const res = await call("admin/fleet/deliveries/import", {
         csv_text: csvText,
         confirm: true,
-        replace_existing: true,
+        replace_existing: replaceExisting,
       });
       onRefresh(res.snapshot);
       setCsvPreview(null);
       setCsvText("");
+      setReplaceExisting(false);
       notify(`Imported ${res.imported} delivery stops.`);
     } catch (err) {
       notify((err as Error).message, true);
@@ -723,6 +725,18 @@ export function DeliveriesPanel({
             </a>
           </h2>
           <div className="fleet-field" style={{ marginBottom: 10 }}>
+            <div className="demo-file-links">
+              <a href="/demo/parkroute-15.csv" download>All 15 stops</a>
+              <a href="/demo/parkroute-remaining-12.csv" download>Remaining 12 after D01?D03</a>
+              <a href="/demo/parkroute-guide.html" target="_blank" rel="noreferrer">Manual entry sheet &amp; scripts</a>
+            </div>
+            {snapshot.deliveries.length > 0 && (
+              <label className="fleet-check">
+                <input type="checkbox" checked={replaceExisting} disabled={busy}
+                  onChange={e => setReplaceExisting(e.target.checked)} />
+                Replace {snapshot.deliveries.length} existing stops instead of appending
+              </label>
+            )}
             <label htmlFor="csv-upload">Upload CSV File</label>
             <input
               id="csv-upload"
@@ -1744,6 +1758,7 @@ export function EarningsAnalyticsPanel({
 // ---------------------------------------------------------------------------
 export function ActivitySettingsPanel({
   snapshot,
+  onReset,
   mode,
   onRefresh,
   pickedPoint,
@@ -1753,6 +1768,7 @@ export function ActivitySettingsPanel({
   notify,
 }: {
   snapshot: FleetSnapshot;
+  onReset: (next: FleetSnapshot) => void;
   mode: "activity" | "settings";
   onRefresh: (s: FleetSnapshot) => void;
   pickedPoint: FleetPoint | null;
@@ -1761,6 +1777,29 @@ export function ActivitySettingsPanel({
   setBusy: (b: boolean) => void;
   notify: (msg: string, isError?: boolean) => void;
 }) {
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetError, setResetError] = useState("");
+  async function resetDemo(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = e.currentTarget;
+    const fields = new FormData(form);
+    form.reset();
+    setBusy(true);
+    setResetError("");
+    try {
+      const next = await call("admin/fleet/demo/reset", {
+        dispatch_id: snapshot.dispatch.id,
+        confirmation: String(fields.get("confirmation")),
+      }, "POST", String(fields.get("presenter")).trim());
+      onReset(next);
+    } catch (err) {
+      setResetError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveSettings(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -1937,6 +1976,36 @@ export function ActivitySettingsPanel({
           )}
         </div>
       </form>
+      <section className="demo-controls" aria-label="Demo controls">
+        <h2>Demo controls</h2>
+        <p>Use a fresh workspace for the next presentation. The reset affects everyone using this server.</p>
+        <a href="/demo/parkroute-guide.html" target="_blank" rel="noreferrer">Open the rehearsal and presentation guide</a>
+        {!resetOpen ? (
+          <button type="button" disabled={busy} className="fleet-btn danger"
+            onClick={() => { setResetError(""); setResetOpen(true); }}>
+            Reset Demo Workspace
+          </button>
+        ) : (
+          <form onSubmit={resetDemo} autoComplete="off">
+            <p role="alert">
+              Archive this dispatch, disconnect all phones and clear the active roster,
+              vehicles, bays, deliveries and activity. Simulation restarts at zero.
+              Archived earnings are preserved. Defaults return to Balanced and &#8377;40 per stop.
+            </p>
+            <label className="fleet-field">Presenter key
+              <input name="presenter" type="password" autoComplete="off" required disabled={busy} />
+            </label>
+            <label className="fleet-field">Type RESET to confirm
+              <input name="confirmation" required pattern="RESET" disabled={busy} autoComplete="off" />
+            </label>
+            {resetError && <p role="alert" className="fleet-error-text">{resetError}</p>}
+            <div className="demo-file-links">
+              <button type="button" className="fleet-btn" disabled={busy} onClick={() => setResetOpen(false)}>Cancel</button>
+              <button type="submit" className="fleet-btn danger" disabled={busy}>Archive and reset</button>
+            </div>
+          </form>
+        )}
+      </section>
     </div>
   );
 }

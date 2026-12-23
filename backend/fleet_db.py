@@ -51,6 +51,15 @@ class SchemaMigration(Base):
     applied_at: Mapped[float] = mapped_column(Float)
 
 
+class DemoArchive(Base):
+    """Registry details at reset. Dispatch records and earnings stay in their original tables."""
+    __tablename__ = "fleet_demo_archives"
+
+    dispatch_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    reset_at: Mapped[float] = mapped_column(Float, index=True)
+    registry_json: Mapped[str] = mapped_column(Text)
+
+
 class FleetSettings(Base):
     __tablename__ = "fleet_settings"
 

@@ -536,3 +536,12 @@
   }
   .fleet-main .fleet-card h2 { flex-wrap: wrap; }
 }
+
+.demo-controls, .demo-controls form { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.demo-controls { margin-top:24px; border-top:1px solid var(--fleet-line); padding-top:20px; }
+.demo-controls form { max-width: 540px; }
+.demo-controls :is(h2,p) { margin:0; }
+.demo-controls > button { justify-self:start; }
+.demo-file-links { display:flex; flex-wrap:wrap; gap:10px 16px; margin:6px 0; }
+.demo-file-links a, .demo-controls a { text-decoration:underline; text-underline-offset:3px; }
+.demo-file-links + .fleet-check { white-space:normal; }

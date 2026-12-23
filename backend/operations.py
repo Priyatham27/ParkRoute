@@ -82,15 +82,17 @@ async def authorize(request: Request, call_next):
     return response
 
 
-def save(s):
+def save_in_transaction(conn, s):
     payload = json.dumps(s, default=lambda item: item.model_dump())
+    conn.execute(
+        text("INSERT INTO dispatch_snapshots VALUES(1,:p) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"),
+        {"p": payload},
+    )
+
+
+def save(s):
     with db.begin() as conn:
-        conn.execute(
-            text(
-                "INSERT INTO dispatch_snapshots VALUES(1,:p) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"
-            ),
-            {"p": payload},
-        )
+        save_in_transaction(conn, s)
 
 
 def restore():

@@ -1,0 +1,13 @@
+delivery_id,label,latitude,longitude,package_count,weight_kg,service_time_seconds,instructions,priority,deadline_minutes_from_now
+D04,Tech Park Block A,17.7866,83.3747,3,6.0,110,Loading dock B,4,
+D05,Tech Park Block C,17.7859,83.3736,1,1.8,65,Ground floor mailroom,2,
+D06,Hilltop Residency,17.787,83.374,2,3.4,80,Lift tower 2,1,
+D07,Sagar Arcade,17.778,83.3727,2,4.0,85,Shop 14 ground floor,3,
+D08,Coastal Pharmacy,17.7772,83.3719,1,1.5,55,Medical parcel priority,5,
+D09,Palm Grove Homes,17.7779,83.3714,2,3.8,95,North gate,2,
+D10,Market Square 4,17.7802,83.3804,2,4.5,90,Rear entrance,2,
+D11,Harbour Cafe Supply,17.7795,83.3795,1,2.4,70,Kitchen counter,3,
+D12,East Coast Mart,17.7804,83.3793,2,3.1,80,Service counter,1,
+D13,Campus Hostel East,17.7852,83.3817,2,3.0,75,Warden office,2,
+D14,Faculty Quarters 7,17.7845,83.3807,1,2.2,60,Porch dropoff,1,
+D15,Library Annex,17.7854,83.3809,2,4.1,85,Parcel room,3,

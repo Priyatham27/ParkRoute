@@ -143,6 +143,11 @@ class IssueResolveRequest(Model):
     replan: bool = False
 
 
+class DemoResetRequest(Model):
+    dispatch_id: str = Field(min_length=1, max_length=64)
+    confirmation: Literal["RESET"]
+
+
 class DemoLoadRequest(Model):
     confirm_replace: bool = False
 

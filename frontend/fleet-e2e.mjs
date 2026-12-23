@@ -321,6 +321,50 @@ try {
   await text(adminPage, "Operational Time Breakdown by Strategy");
   await adminPage.screenshot({ path: path.join(shotDir, "simulation-comparison.png") });
 
+  // Rehearse a presenter reset and both CSV paths on this disposable instance.
+  await adminPage.getByLabel("Operational mode").selectOption({label:"Live Operations"});
+  const resetWorkspace = async () => {
+    await nav("Settings");
+    await click(adminPage, "Reset Demo Workspace");
+    await adminPage.getByLabel("Presenter key").fill(process.env.PARKROUTE_ADMIN_KEY);
+    await adminPage.getByLabel("Type RESET to confirm").fill("RESET");
+    const pending = adminPage.waitForResponse(r => r.url().endsWith("/fleet/demo/reset"));
+    await click(adminPage, "Archive and reset");
+    const result = await pending;
+    assert.equal(result.status(), 200);
+    const fresh = await result.json();
+    for (const k of ["drivers","bays","deliveries","reservations","events"]) assert.equal(fresh[k].length, 0);
+    assert.equal(fresh.earnings.daily_earned_paise, 0);
+    await text(adminPage, "Demo reset.");
+  };
+  await resetWorkspace();
+  await nav("Deliveries");
+  const directory = path.resolve("public/demo");
+  const allOrders = path.join(directory, "parkroute-15.csv");
+  for (const row of fs.readFileSync(allOrders, "utf8").split("\n").slice(1,4)) {
+    const [id,label,lat,lng,pkgs,wt,svc,notes,priority] = row.split(",");
+    for (const [key,value] of Object.entries({id,label,lat,lng,pkgs,wt,svc,notes}))
+      await adminPage.locator("#del-"+key).fill(value);
+    await adminPage.locator("#del-prio").selectOption(priority);
+    await click(adminPage, "Add Delivery Stop");
+    await text(adminPage, "Added delivery " + id);
+  }
+  const importBatch = async (file, count) => {
+    await adminPage.locator("#csv-upload").setInputFiles(file);
+    const submit = adminPage.getByRole("button",{name:"Confirm Import ("+count+" stops)"});
+    await submit.waitFor();
+    const pending = adminPage.waitForResponse(r => r.url().endsWith("/deliveries/import"));
+    await submit.click();
+    const result = await pending;
+    assert.equal(result.status(),200);
+    assert.equal((await result.json()).snapshot.deliveries.length,15);
+    await text(adminPage,"Imported "+count+" delivery stops.");
+  };
+  await importBatch(path.join(directory,"parkroute-remaining-12.csv"),12);
+  await resetWorkspace();
+  await nav("Deliveries");
+  await importBatch(allOrders,15);
+  console.log("Presenter reset, manual entry, CSV append and full batch passed");
   assert.deepEqual(errors, []);
   console.log(`Multi-driver v2.1 E2E passed (${driverPages.length} simultaneous phones, 0 errors).`);
 } catch (err) {
